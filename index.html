@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f59e0b" />
   <title>Med 24-29 | منصة الدفعة</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3209/3209074.png" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -38,6 +41,7 @@
       transition: 0.15s; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
     }
     button:hover, .btn:hover { border-color: var(--primary); }
+    .btn-sm { padding: 4px 10px; font-size: 0.8rem; border-radius: 8px; }
     .btn-primary { background: var(--primary); color: #0f172a; border-color: var(--primary); }
     .btn-primary:hover { background: var(--primary-dark); color: #fff; }
     .btn-danger { background: rgba(239,68,68,0.15); color: var(--danger); border-color: var(--danger); }
@@ -90,6 +94,10 @@
       padding: 10px 18px; border-radius: 10px; font-weight: 700; z-index: 200;
       box-shadow: 0 8px 24px rgba(0,0,0,0.35);
     }
+    .leader-actions {
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+      display: flex; gap: 6px; justify-content: flex-end;
+    }
   </style>
 </head>
 <body>
@@ -97,6 +105,7 @@
     <div class="header-inner">
       <div class="brand" onclick="goHome()">🩺 Med 24-29 <span id="offlineBadge" class="badge badge-warn hidden">أوفلاين</span></div>
       <div class="nav-actions">
+        <button id="installBtn" class="btn-primary hidden" onclick="installPWA()">📲 تثبيت التطبيق</button>
         <button onclick="cycleTheme()" title="تغيير المظهر">🎨</button>
         <button id="leaderBtn" class="hidden" onclick="openLeaderPanel()">⚙️ لوحة الليدر</button>
         <span id="userBadge" class="badge hidden"></span>
@@ -115,6 +124,31 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>
+    // =========================================================================
+    // 0. تسجيل الـ Service Worker لتثبيت التطبيق على التابلت (PWA)
+    // =========================================================================
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const btn = document.getElementById('installBtn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    async function installPWA() {
+      if (!deferredPrompt) return showToast('من قائمة المتصفح (الثلاث نقط) اختر: تثبيت التطبيق');
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('installBtn').classList.add('hidden');
+    }
+
     // =========================================================================
     // 1. إعدادات Supabase الخاصة بمشروع med-24-29
     // =========================================================================
@@ -138,6 +172,8 @@
       theme: localStorage.getItem('med_theme') || 'dark'
     };
 
+    const isLeader = () => state.profile?.role === 'leader';
+
     document.documentElement.setAttribute('data-theme', state.theme);
     window.addEventListener('online', () => document.getElementById('offlineBadge').classList.add('hidden'));
     window.addEventListener('offline', () => document.getElementById('offlineBadge').classList.remove('hidden'));
@@ -149,7 +185,7 @@
       el.style.background = isError ? 'var(--danger)' : 'var(--primary)';
       el.style.color = isError ? '#fff' : '#0f172a';
       el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 3200);
+      setTimeout(() => el.classList.add('hidden'), 3500);
     }
 
     function cycleTheme() {
@@ -201,7 +237,7 @@
         logoutBtn.classList.remove('hidden');
         userBadge.classList.remove('hidden');
         userBadge.textContent = state.profile?.full_name || state.user.email.split('@')[0];
-        if (state.profile?.role === 'leader') leaderBtn.classList.remove('hidden');
+        if (isLeader()) leaderBtn.classList.remove('hidden');
         else leaderBtn.classList.add('hidden');
       } else {
         authBtn.classList.remove('hidden');
@@ -246,7 +282,7 @@
       const full_name = document.getElementById('authName').value.trim() || 'طالب';
       const email = document.getElementById('authEmail').value.trim();
       const password = document.getElementById('authPass').value;
-      const { data, error } = await db.auth.signUp({ email, password, options: { data: { full_name } } });
+      const { error } = await db.auth.signUp({ email, password, options: { data: { full_name } } });
       if (error) return showToast(error.message, true);
       showToast('تم إنشاء الحساب! لو طُلب تأكيد الإيميل افحص بريدك.');
       closeModal();
@@ -262,7 +298,7 @@
     }
 
     // =========================================================================
-    // 4. جلب البيانات مع Smart Cache (data_version)
+    // 4. جلب البيانات مع Smart Cache
     // =========================================================================
     async function loadSubjects(force = false) {
       try {
@@ -299,7 +335,6 @@
     async function openSubject(subject) {
       state.currentSubject = subject;
       state.currentLecture = null;
-      state.currentType = 'lecture';
       const { data } = await db.from('lectures').select('*').eq('subject_id', subject.id).eq('is_deleted', false).order('created_at', { ascending: true });
       state.lectures = data || [];
       render();
@@ -333,7 +368,7 @@
         ${filtered.length === 0 ? `
           <div class="card" style="margin-top:18px; text-align:center;">
             <h3>لا توجد مواد مضافة هنا بعد</h3>
-            <p class="muted">${state.profile?.role === 'leader' ? 'اضغط على "لوحة الليدر" لإضافة أول مادة.' : 'الليدرز هيضيفوا المواد هنا قريباً.'}</p>
+            <p class="muted">${isLeader() ? 'اضغط على "لوحة الليدر" لإضافة أول مادة.' : 'الليدرز هيضيفوا المواد هنا قريباً.'}</p>
           </div>
         ` : `
           <div class="grid">
@@ -341,10 +376,16 @@
               <div class="card clickable" onclick='openSubject(${JSON.stringify(s).replace(/'/g, "&apos;")})'>
                 <div class="space-between">
                   <span class="badge auto-dir">${s.code}</span>
-                  <span class="muted">${s.term_label}</span>
+                  <span class="muted">${s.term_label || ''}</span>
                 </div>
                 <h3 class="auto-dir" style="margin:12px 0 4px;">${s.name}</h3>
                 <span class="muted">${s.is_active ? 'نشطة الآن' : 'مؤرشفة'}</span>
+                ${isLeader() ? `
+                  <div class="leader-actions" onclick="event.stopPropagation()">
+                    <button class="btn-sm" onclick='openEditSubjectModal(${JSON.stringify(s).replace(/'/g, "&apos;")})'>✏️ تعديل</button>
+                    <button class="btn-sm btn-danger" onclick="deleteSubject('${s.id}', '${s.name.replace(/'/g, '')}')">🗑️ حذف</button>
+                  </div>
+                ` : ''}
               </div>
             `).join('')}
           </div>
@@ -365,7 +406,7 @@
       app.innerHTML = `
         <div class="space-between">
           <button onclick="goHome()">→ كل المواد</button>
-          <span class="badge auto-dir">${s.code} · ${s.term_label}</span>
+          <span class="badge auto-dir">${s.code} · ${s.term_label || ''}</span>
         </div>
         <h2 class="auto-dir" style="margin:12px 0 4px;">${s.name}</h2>
         <div class="tabs">
@@ -384,6 +425,11 @@
                   </div>
                   <h3 class="auto-dir" style="margin:10px 0 6px;">${l.title}</h3>
                   <div class="muted">${l.pdf_url ? '📄 PDF ' : ''}${l.video_url ? '🎥 فيديو' : ''}</div>
+                  ${isLeader() ? `
+                    <div class="leader-actions" onclick="event.stopPropagation()">
+                      <button class="btn-sm btn-danger" onclick="deleteLecture('${l.id}', '${l.title.replace(/'/g, '')}')">🗑️ حذف</button>
+                    </div>
+                  ` : ''}
                 </div>
               `;
             }).join('')}
@@ -406,7 +452,10 @@
         </div>
 
         <div class="card" style="margin-top:14px;">
-          <h2 class="auto-dir" style="margin-top:0;">${l.title}</h2>
+          <div class="space-between">
+            <h2 class="auto-dir" style="margin-top:0;">${l.title}</h2>
+            ${isLeader() ? `<button class="btn-sm btn-danger" onclick="deleteLecture('${l.id}', '${l.title.replace(/'/g, '')}', true)">🗑️ حذف المحاضرة</button>` : ''}
+          </div>
           ${l.summary_note ? `<p class="auto-dir" style="white-space:pre-line;">${l.summary_note}</p>` : ''}
           <div class="row" style="margin-top:12px;">
             ${l.pdf_url ? `<a class="btn btn-primary" href="${l.pdf_url}" target="_blank">📄 فتح ملف PDF</a>` : ''}
@@ -546,7 +595,7 @@
     }
 
     // =========================================================================
-    // 7. لوحة تحكم الليدر (Leader Panel)
+    // 7. لوحة تحكم الليدر (إضافة + تعديل + حذف + رفع PDF)
     // =========================================================================
     function openLeaderPanel() {
       openModal(`
@@ -554,14 +603,23 @@
           <h3 style="margin:0;">⚙️ لوحة تحكم الليدر</h3>
           <button onclick="closeModal()">إغلاق</button>
         </div>
-        <div class="tabs">
-          <button class="tab active" onclick="renderLeaderSubjectForm()">+ مادة</button>
-          <button class="tab" onclick="renderLeaderLectureForm()">+ محاضرة</button>
-          <button class="tab" onclick="renderLeaderMcqPrompt()">برومبت الأسئلة</button>
+        <div class="tabs" id="leaderTabs">
+          <button class="tab active" data-ltab="sub" onclick="switchLeaderTab('sub')">+ مادة</button>
+          <button class="tab" data-ltab="lec" onclick="switchLeaderTab('lec')">+ محاضرة</button>
+          <button class="tab" data-ltab="mcq" onclick="switchLeaderTab('mcq')">برومبت الأسئلة</button>
         </div>
         <div id="leaderBody"></div>
       `);
-      renderLeaderSubjectForm();
+      switchLeaderTab('sub');
+    }
+
+    function switchLeaderTab(tab) {
+      document.querySelectorAll('#leaderTabs .tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.ltab === tab);
+      });
+      if (tab === 'sub') renderLeaderSubjectForm();
+      else if (tab === 'lec') renderLeaderLectureForm();
+      else renderLeaderMcqPrompt();
     }
 
     function renderLeaderSubjectForm() {
@@ -589,10 +647,70 @@
       render();
     }
 
+    function openEditSubjectModal(s) {
+      openModal(`
+        <div class="space-between">
+          <h3 style="margin:0;">✏️ تعديل المادة</h3>
+          <button onclick="closeModal()">إغلاق</button>
+        </div>
+        <div style="margin-top:14px;">
+          <label>اسم المادة</label>
+          <input id="editSubName" value="${s.name}" />
+          <label>كود المادة</label>
+          <input id="editSubCode" value="${s.code}" />
+          <label>الترم</label>
+          <input id="editSubTerm" value="${s.term_label || ''}" />
+          <label>الحالة</label>
+          <select id="editSubActive">
+            <option value="true" ${s.is_active ? 'selected' : ''}>نشطة (الترم الحالي)</option>
+            <option value="false" ${!s.is_active ? 'selected' : ''}>مؤرشفة (الأرشيف)</option>
+          </select>
+          <button class="btn-primary" onclick="saveEditSubject('${s.id}')">حفظ التعديلات</button>
+        </div>
+      `);
+    }
+
+    async function saveEditSubject(id) {
+      const name = document.getElementById('editSubName').value.trim();
+      const code = document.getElementById('editSubCode').value.trim();
+      const term_label = document.getElementById('editSubTerm').value.trim();
+      const is_active = document.getElementById('editSubActive').value === 'true';
+      if (!name || !code) return showToast('أدخل الاسم والكود', true);
+      const { error } = await db.from('subjects').update({ name, code, term_label, is_active }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast('تم تحديث المادة!');
+      await loadSubjects(true);
+      closeModal();
+      render();
+    }
+
+    async function deleteSubject(id, name) {
+      if (!confirm(`هل أنت متأكد من حذف مادة "${name}"؟`)) return;
+      const { error } = await db.from('subjects').update({ is_deleted: true }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast('تم حذف المادة');
+      await loadSubjects(true);
+      render();
+    }
+
+    async function deleteLecture(id, title, goBack = false) {
+      if (!confirm(`هل أنت متأكد من حذف محاضرة "${title}"؟`)) return;
+      const { error } = await db.from('lectures').update({ is_deleted: true }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast('تم حذف المحاضرة');
+      if (goBack) state.currentLecture = null;
+      if (state.currentSubject) openSubject(state.currentSubject);
+      else render();
+    }
+
     function renderLeaderLectureForm() {
+      if (state.subjects.length === 0) {
+        document.getElementById('leaderBody').innerHTML = `<p class="muted">أضف مادة واحدة على الأقل الأول من تبويب "+ مادة".</p>`;
+        return;
+      }
       document.getElementById('leaderBody').innerHTML = `
         <label>المادة</label>
-        <select id="lecSub">${state.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select>
+        <select id="lecSub">${state.subjects.map(s => `<option value="${s.id}" ${state.currentSubject?.id === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}</select>
         <label>النوع</label>
         <select id="lecType">
           <option value="lecture">محاضرة نظري</option>
@@ -602,7 +720,9 @@
         </select>
         <label>عنوان المحاضرة</label>
         <input id="lecTitle" placeholder="مثال: Organophosphates Poisoning" />
-        <label>رابط PDF (اختياري)</label>
+        <label>ارفع ملف PDF من جهازك (اختياري)</label>
+        <input type="file" id="lecFile" accept=".pdf" />
+        <label>أو رابط PDF جاهز (اختياري)</label>
         <input id="lecPdf" placeholder="https://..." />
         <label>رابط بديل (Telegram مثلاً)</label>
         <input id="lecBackup" placeholder="https://..." />
@@ -610,25 +730,59 @@
         <input id="lecVideo" placeholder="https://..." />
         <label>ملخص سريع (اختياري)</label>
         <textarea id="lecNote" rows="2"></textarea>
-        <button class="btn-primary" onclick="addLecture()">إضافة المحتوى</button>
+        <button id="saveLecBtn" class="btn-primary" onclick="addLecture()">إضافة المحتوى</button>
       `;
     }
 
     async function addLecture() {
+      const btn = document.getElementById('saveLecBtn');
+      const title = document.getElementById('lecTitle').value.trim();
+      if (!title) return showToast('أدخل عنوان المحاضرة', true);
+
       const payload = {
         subject_id: document.getElementById('lecSub').value,
         content_type: document.getElementById('lecType').value,
-        title: document.getElementById('lecTitle').value.trim(),
+        title,
         pdf_url: document.getElementById('lecPdf').value.trim() || null,
         backup_url: document.getElementById('lecBackup').value.trim() || null,
         video_url: document.getElementById('lecVideo').value.trim() || null,
         summary_note: document.getElementById('lecNote').value.trim() || null,
         created_by: state.user.id
       };
-      if (!payload.title) return showToast('أدخل العنوان', true);
+
+      const fileInput = document.getElementById('lecFile');
+      if (fileInput && fileInput.files && fileInput.files.length > 0) {
+        btn.disabled = true;
+        btn.textContent = 'جاري رفع الـ PDF...';
+        const file = fileInput.files[0];
+        const fileExt = file.name.split('.').pop();
+        const filePath = `lectures/${Date.now()}_${Math.random().toString(36).slice(2)}.${fileExt}`;
+
+        const { error: uploadError } = await db.storage
+          .from('lectures-bucket')
+          .upload(filePath, file, { contentType: 'application/pdf', upsert: false });
+
+        if (uploadError) {
+          btn.disabled = false;
+          btn.textContent = 'إضافة المحتوى';
+          return showToast('فشل رفع الملف: ' + uploadError.message, true);
+        }
+
+        const { data: { publicUrl } } = db.storage
+          .from('lectures-bucket')
+          .getPublicUrl(filePath);
+
+        payload.pdf_url = publicUrl;
+      }
+
       const { error } = await db.from('lectures').insert(payload);
-      if (error) return showToast(error.message, true);
-      showToast('تم إضافة المحاضرة!');
+      if (error) {
+        btn.disabled = false;
+        btn.textContent = 'إضافة المحتوى';
+        return showToast(error.message, true);
+      }
+
+      showToast('تم إضافة المحاضرة بنجاح! 🎉');
       closeModal();
       if (state.currentSubject) openSubject(state.currentSubject);
     }

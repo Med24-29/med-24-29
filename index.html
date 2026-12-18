@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Med 24-29 | منصة الدفعة</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --card-hover: #26354d; --text: #f1f5f9;
+      --muted: #94a3b8; --primary: #38bdf8; --primary-dark: #0284c7;
+      --success: #22c55e; --danger: #ef4444; --warn: #f59e0b; --border: #334155;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc; --card: #ffffff; --card-hover: #f1f5f9; --text: #0f172a;
+      --muted: #64748b; --primary: #0284c7; --primary-dark: #0369a1; --border: #e2e8f0;
+    }
+    [data-theme="warm"] {
+      --bg: #1c1917; --card: #292524; --card-hover: #35302e; --text: #f5f0e6;
+      --muted: #a8a29e; --primary: #d97706; --primary-dark: #b45309; --border: #44403c;
+    }
+    * { box-sizing: border-box; font-family: 'Cairo', system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .auto-dir { unicode-bidi: plaintext; text-align: start; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    header {
+      background: var(--card); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 50; padding: 10px 16px;
+    }
+    .header-inner { max-width: 1100px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand { font-size: 1.25rem; font-weight: 800; color: var(--primary); cursor: pointer; display: flex; align-items: center; gap: 8px; }
+    .nav-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, .btn {
+      background: var(--card-hover); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.9rem;
+      transition: 0.15s; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    button:hover, .btn:hover { border-color: var(--primary); }
+    .btn-primary { background: var(--primary); color: #0f172a; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-dark); color: #fff; }
+    .btn-danger { background: rgba(239,68,68,0.15); color: var(--danger); border-color: var(--danger); }
+    .btn-success { background: rgba(34,197,94,0.15); color: var(--success); border-color: var(--success); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+      transition: 0.15s;
+    }
+    .card.clickable { cursor: pointer; }
+    .card.clickable:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .tab { background: transparent; border: none; color: var(--muted); padding: 8px 14px; border-radius: 8px; }
+    .tab.active { background: var(--primary); color: #0f172a; }
+    input, select, textarea {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      padding: 9px 12px; border-radius: 10px; font-size: 0.95rem; margin-top: 4px; margin-bottom: 10px;
+    }
+    .badge {
+      display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
+      background: rgba(56,189,248,0.15); color: var(--primary);
+    }
+    .badge-warn { background: rgba(245,158,11,0.15); color: var(--warn); }
+    .badge-success { background: rgba(34,197,94,0.15); color: var(--success); }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .hidden { display: none !important; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .space-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: flex; align-items: center;
+      justify-content: center; z-index: 100; padding: 16px;
+    }
+    .modal {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto;
+    }
+    .mcq-option {
+      width: 100%; text-align: start; justify-content: flex-start; margin-top: 8px; padding: 12px;
+      background: var(--bg); border: 1px solid var(--border);
+    }
+    .mcq-option.correct { background: rgba(34,197,94,0.2); border-color: var(--success); color: var(--success); }
+    .mcq-option.wrong { background: rgba(239,68,68,0.2); border-color: var(--danger); color: var(--danger); }
+    .flashcard {
+      min-height: 180px; display: flex; align-items: center; justify-content: center; text-align: center;
+      font-size: 1.2rem; font-weight: 700; cursor: pointer; background: var(--bg);
+      border: 2px dashed var(--primary); border-radius: 14px; padding: 24px; margin: 16px 0;
+    }
+    .toast {
+      position: fixed; bottom: 20px; left: 20px; background: var(--primary); color: #0f172a;
+      padding: 10px 18px; border-radius: 10px; font-weight: 700; z-index: 200;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand" onclick="goHome()">🩺 Med 24-29 <span id="offlineBadge" class="badge badge-warn hidden">أوفلاين</span></div>
+      <div class="nav-actions">
+        <button onclick="cycleTheme()" title="تغيير المظهر">🎨</button>
+        <button id="leaderBtn" class="hidden" onclick="openLeaderPanel()">⚙️ لوحة الليدر</button>
+        <span id="userBadge" class="badge hidden"></span>
+        <button id="authBtn" class="btn-primary" onclick="openAuthModal()">تسجيل الدخول</button>
+        <button id="logoutBtn" class="hidden" onclick="logout()">خروج</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="app"></main>
+
+  <!-- Modal -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+    <div class="modal" id="modalContent"></div>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    // =========================================================================
+    // 1. إعدادات Supabase الخاصة بمشروع med-24-29
+    // =========================================================================
+    const SUPABASE_URL = 'https://nawrohbdexfrssdzvyhs.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_I2nWW8Gi3u0FsfZEEe6kUQ_Gc3eO1rV';
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // =========================================================================
+    // 2. حالة التطبيق (State)
+    // =========================================================================
+    let state = {
+      user: null,
+      profile: null,
+      subjects: [],
+      showArchive: false,
+      currentSubject: null,
+      currentType: 'lecture',
+      lectures: [],
+      currentLecture: null,
+      completedSet: new Set(JSON.parse(localStorage.getItem('med_completed_lectures') || '[]')),
+      theme: localStorage.getItem('med_theme') || 'dark'
+    };
+
+    document.documentElement.setAttribute('data-theme', state.theme);
+    window.addEventListener('online', () => document.getElementById('offlineBadge').classList.add('hidden'));
+    window.addEventListener('offline', () => document.getElementById('offlineBadge').classList.remove('hidden'));
+    if (!navigator.onLine) document.getElementById('offlineBadge').classList.remove('hidden');
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.background = isError ? 'var(--danger)' : 'var(--primary)';
+      el.style.color = isError ? '#fff' : '#0f172a';
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function cycleTheme() {
+      const themes = ['dark', 'light', 'warm'];
+      state.theme = themes[(themes.indexOf(state.theme) + 1) % themes.length];
+      document.documentElement.setAttribute('data-theme', state.theme);
+      localStorage.setItem('med_theme', state.theme);
+      showToast(state.theme === 'dark' ? 'الوضع الليلي' : state.theme === 'light' ? 'الوضع النهاري' : 'الوضع الدافئ');
+    }
+
+    function openModal(html) {
+      document.getElementById('modalContent').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 3. المصادقة (Auth & Guest Mode)
+    // =========================================================================
+    async function initAuth() {
+      const { data: { session } } = await db.auth.getSession();
+      if (session?.user) {
+        state.user = session.user;
+        await loadProfile();
+      }
+      updateAuthUI();
+    }
+
+    async function loadProfile() {
+      if (!state.user) return;
+      const { data } = await db.from('profiles').select('*').eq('id', state.user.id).single();
+      state.profile = data;
+      const { data: prog } = await db.from('student_progress').select('lecture_id').eq('user_id', state.user.id).eq('is_completed', true);
+      if (prog) {
+        prog.forEach(p => state.completedSet.add(p.lecture_id));
+        localStorage.setItem('med_completed_lectures', JSON.stringify([...state.completedSet]));
+      }
+    }
+
+    function updateAuthUI() {
+      const authBtn = document.getElementById('authBtn');
+      const logoutBtn = document.getElementById('logoutBtn');
+      const userBadge = document.getElementById('userBadge');
+      const leaderBtn = document.getElementById('leaderBtn');
+      if (state.user) {
+        authBtn.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+        userBadge.classList.remove('hidden');
+        userBadge.textContent = state.profile?.full_name || state.user.email.split('@')[0];
+        if (state.profile?.role === 'leader') leaderBtn.classList.remove('hidden');
+        else leaderBtn.classList.add('hidden');
+      } else {
+        authBtn.classList.remove('hidden');
+        logoutBtn.classList.add('hidden');
+        userBadge.classList.add('hidden');
+        leaderBtn.classList.add('hidden');
+      }
+    }
+
+    function openAuthModal() {
+      openModal(`
+        <h3>تسجيل الدخول / حساب جديد</h3>
+        <p class="muted">تقدر تتصفح وتذاكر كضيف، وسجل حساب بس عشان تكتب كومنت أو تحفظ تقدمك.</p>
+        <label>الاسم الكامل (للحساب الجديد فقط)</label>
+        <input id="authName" placeholder="مثال: محمد ناصر" />
+        <label>البريد الإلكتروني</label>
+        <input id="authEmail" type="email" placeholder="example@gmail.com" />
+        <label>كلمة المرور</label>
+        <input id="authPass" type="password" placeholder="••••••••" />
+        <div class="row" style="margin-top:12px;">
+          <button class="btn-primary" onclick="doLogin()">دخول</button>
+          <button onclick="doSignup()">إنشاء حساب</button>
+          <button onclick="closeModal()">إلغاء</button>
+        </div>
+      `);
+    }
+
+    async function doLogin() {
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPass').value;
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+      if (error) return showToast(error.message, true);
+      state.user = data.user;
+      await loadProfile();
+      updateAuthUI();
+      closeModal();
+      showToast('تم تسجيل الدخول بنجاح');
+      render();
+    }
+
+    async function doSignup() {
+      const full_name = document.getElementById('authName').value.trim() || 'طالب';
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPass').value;
+      const { data, error } = await db.auth.signUp({ email, password, options: { data: { full_name } } });
+      if (error) return showToast(error.message, true);
+      showToast('تم إنشاء الحساب! لو طُلب تأكيد الإيميل افحص بريدك.');
+      closeModal();
+    }
+
+    async function logout() {
+      await db.auth.signOut();
+      state.user = null;
+      state.profile = null;
+      updateAuthUI();
+      showToast('تم تسجيل الخروج');
+      render();
+    }
+
+    // =========================================================================
+    // 4. جلب البيانات مع Smart Cache (data_version)
+    // =========================================================================
+    async function loadSubjects(force = false) {
+      try {
+        const { data: meta } = await db.from('app_meta').select('version_num').eq('key', 'data_version').single();
+        const remoteVer = meta?.version_num || 1;
+        const cachedVer = Number(localStorage.getItem('med_data_ver') || 0);
+        const cached = localStorage.getItem('med_subjects_cache');
+
+        if (!force && cached && remoteVer === cachedVer) {
+          state.subjects = JSON.parse(cached);
+          return;
+        }
+        const { data, error } = await db.from('subjects').select('*').eq('is_deleted', false).order('order_index', { ascending: true });
+        if (!error && data) {
+          state.subjects = data;
+          localStorage.setItem('med_subjects_cache', JSON.stringify(data));
+          localStorage.setItem('med_data_ver', String(remoteVer));
+        }
+      } catch (e) {
+        const cached = localStorage.getItem('med_subjects_cache');
+        if (cached) state.subjects = JSON.parse(cached);
+      }
+    }
+
+    // =========================================================================
+    // 5. التنقل والواجهات الرئيسية
+    // =========================================================================
+    function goHome() {
+      state.currentSubject = null;
+      state.currentLecture = null;
+      render();
+    }
+
+    async function openSubject(subject) {
+      state.currentSubject = subject;
+      state.currentLecture = null;
+      state.currentType = 'lecture';
+      const { data } = await db.from('lectures').select('*').eq('subject_id', subject.id).eq('is_deleted', false).order('created_at', { ascending: true });
+      state.lectures = data || [];
+      render();
+    }
+
+    async function openLecture(lec) {
+      state.currentLecture = lec;
+      render();
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (state.currentLecture) return renderLectureView(app);
+      if (state.currentSubject) return renderSubjectView(app);
+      renderHomeView(app);
+    }
+
+    function renderHomeView(app) {
+      const filtered = state.subjects.filter(s => state.showArchive ? !s.is_active : s.is_active);
+      app.innerHTML = `
+        <div class="space-between" style="margin-top:10px;">
+          <div>
+            <h2 style="margin:0;">المواد الدراسية</h2>
+            <p class="muted" style="margin:4px 0 0;">اختر المادة للوصول للمحاضرات، الكويزات، وكروت المراجعة.</p>
+          </div>
+          <div class="row">
+            <button class="${!state.showArchive ? 'btn-primary' : ''}" onclick="state.showArchive=false; render()">الترم الحالي</button>
+            <button class="${state.showArchive ? 'btn-primary' : ''}" onclick="state.showArchive=true; render()">الأرشيف</button>
+          </div>
+        </div>
+        ${filtered.length === 0 ? `
+          <div class="card" style="margin-top:18px; text-align:center;">
+            <h3>لا توجد مواد مضافة هنا بعد</h3>
+            <p class="muted">${state.profile?.role === 'leader' ? 'اضغط على "لوحة الليدر" لإضافة أول مادة.' : 'الليدرز هيضيفوا المواد هنا قريباً.'}</p>
+          </div>
+        ` : `
+          <div class="grid">
+            ${filtered.map(s => `
+              <div class="card clickable" onclick='openSubject(${JSON.stringify(s).replace(/'/g, "&apos;")})'>
+                <div class="space-between">
+                  <span class="badge auto-dir">${s.code}</span>
+                  <span class="muted">${s.term_label}</span>
+                </div>
+                <h3 class="auto-dir" style="margin:12px 0 4px;">${s.name}</h3>
+                <span class="muted">${s.is_active ? 'نشطة الآن' : 'مؤرشفة'}</span>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      `;
+    }
+
+    function renderSubjectView(app) {
+      const s = state.currentSubject;
+      const types = [
+        { id: 'lecture', label: '📖 محاضرات' },
+        { id: 'practical', label: '🔬 عملي / سكاشن' },
+        { id: 'revision', label: '⭐ مراجعات' },
+        { id: 'exam_bank', label: '📝 امتحانات' }
+      ];
+      const list = state.lectures.filter(l => l.content_type === state.currentType);
+
+      app.innerHTML = `
+        <div class="space-between">
+          <button onclick="goHome()">→ كل المواد</button>
+          <span class="badge auto-dir">${s.code} · ${s.term_label}</span>
+        </div>
+        <h2 class="auto-dir" style="margin:12px 0 4px;">${s.name}</h2>
+        <div class="tabs">
+          ${types.map(t => `
+            <button class="tab ${state.currentType === t.id ? 'active' : ''}" onclick="state.currentType='${t.id}'; render()">${t.label}</button>
+          `).join('')}
+        </div>
+        ${list.length === 0 ? `<div class="card"><p class="muted" style="margin:0;">لا يوجد محتوى في هذا القسم حالياً.</p></div>` : `
+          <div class="grid">
+            ${list.map(l => {
+              const done = state.completedSet.has(l.id);
+              return `
+                <div class="card clickable" onclick='openLecture(${JSON.stringify(l).replace(/'/g, "&apos;")})'>
+                  <div class="space-between">
+                    <span class="badge ${done ? 'badge-success' : ''}">${done ? '✓ مكتملة' : 'لم تكتمل'}</span>
+                  </div>
+                  <h3 class="auto-dir" style="margin:10px 0 6px;">${l.title}</h3>
+                  <div class="muted">${l.pdf_url ? '📄 PDF ' : ''}${l.video_url ? '🎥 فيديو' : ''}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      `;
+    }
+
+    async function renderLectureView(app) {
+      const l = state.currentLecture;
+      const done = state.completedSet.has(l.id);
+      const { data: comments } = await db.from('public_comments_view').select('*').eq('lecture_id', l.id).order('is_pinned', { ascending: false }).order('created_at', { ascending: false });
+      const { data: mcqs } = await db.from('mcqs').select('*').eq('lecture_id', l.id).eq('is_deleted', false);
+      const { data: cards } = await db.from('flashcards').select('*').eq('lecture_id', l.id).eq('is_deleted', false);
+
+      app.innerHTML = `
+        <div class="space-between">
+          <button onclick="state.currentLecture=null; render()">→ ${state.currentSubject.name}</button>
+          <button class="${done ? 'btn-success' : ''}" onclick="toggleComplete('${l.id}')">${done ? '✓ تمت المذاكرة' : 'علّم كمكتملة'}</button>
+        </div>
+
+        <div class="card" style="margin-top:14px;">
+          <h2 class="auto-dir" style="margin-top:0;">${l.title}</h2>
+          ${l.summary_note ? `<p class="auto-dir" style="white-space:pre-line;">${l.summary_note}</p>` : ''}
+          <div class="row" style="margin-top:12px;">
+            ${l.pdf_url ? `<a class="btn btn-primary" href="${l.pdf_url}" target="_blank">📄 فتح ملف PDF</a>` : ''}
+            ${l.backup_url ? `<a class="btn" href="${l.backup_url}" target="_blank">🔗 رابط بديل</a>` : ''}
+            ${l.video_url ? `<a class="btn" href="${l.video_url}" target="_blank">🎥 مشاهدة الفيديو</a>` : ''}
+            ${(mcqs?.length || 0) > 0 ? `<button class="btn-success" onclick='startQuiz(${JSON.stringify(mcqs).replace(/'/g, "&apos;")})'>📝 كويز (${mcqs.length})</button>` : ''}
+            ${(cards?.length || 0) > 0 ? `<button onclick='startFlashcards(${JSON.stringify(cards).replace(/'/g, "&apos;")})'>🗂️ كروت مراجعة (${cards.length})</button>` : ''}
+            <button class="btn-danger" onclick="reportBrokenLink('${l.id}')">⚠️ إبلاغ عن رابط لا يعمل</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px;">
+          <h3 style="margin-top:0;">الملاحظات والنقاش</h3>
+          <textarea id="commentInput" rows="2" placeholder="اكتب سؤالك أو ملاحظتك على المحاضرة..."></textarea>
+          <div class="space-between">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input id="anonCheck" type="checkbox" style="width:auto; margin:0;" />
+              <span>اسأل كمجهول (طالب مجهول)</span>
+            </label>
+            <button class="btn-primary" onclick="postComment('${l.id}')">إرسال</button>
+          </div>
+          <div style="margin-top:16px; display:flex; flex-direction:column; gap:10px;">
+            ${(comments || []).length === 0 ? '<p class="muted">لا توجد كومنتات بعد.</p>' : (comments || []).map(c => `
+              <div style="background:var(--bg); padding:10px 12px; border-radius:10px; border:1px solid ${c.is_pinned ? 'var(--primary)' : 'var(--border)'};">
+                <div class="space-between">
+                  <strong style="font-size:0.85rem; color:${c.is_anonymous ? 'var(--warn)' : 'var(--primary)'};">${c.is_pinned ? '📌 ' : ''}${c.display_name}</strong>
+                  <span class="muted" style="font-size:0.75rem;">${new Date(c.created_at).toLocaleDateString('ar-EG')}</span>
+                </div>
+                <p class="auto-dir" style="margin:6px 0 0;">${c.content}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    async function toggleComplete(lecId) {
+      if (state.completedSet.has(lecId)) {
+        state.completedSet.delete(lecId);
+        if (state.user) await db.from('student_progress').delete().eq('user_id', state.user.id).eq('lecture_id', lecId);
+      } else {
+        state.completedSet.add(lecId);
+        if (state.user) await db.from('student_progress').upsert({ user_id: state.user.id, lecture_id: lecId, is_completed: true });
+      }
+      localStorage.setItem('med_completed_lectures', JSON.stringify([...state.completedSet]));
+      render();
+    }
+
+    async function postComment(lecId) {
+      if (!state.user) return openAuthModal();
+      const content = document.getElementById('commentInput').value.trim();
+      const is_anonymous = document.getElementById('anonCheck').checked;
+      if (!content) return showToast('اكتب الكومنت الأول', true);
+      const { error } = await db.from('comments').insert({ lecture_id: lecId, user_id: state.user.id, content, is_anonymous });
+      if (error) return showToast(error.message, true);
+      showToast('تم إضافة الكومنت');
+      render();
+    }
+
+    async function reportBrokenLink(lecId) {
+      if (!state.user) return openAuthModal();
+      const { error } = await db.from('link_reports').insert({ lecture_id: lecId, reported_by: state.user.id });
+      if (error) return showToast(error.message, true);
+      showToast('تم إرسال البلاغ للليدرز!');
+    }
+
+    // =========================================================================
+    // 6. الكويزات (MCQs) وكروت المراجعة (Flashcards)
+    // =========================================================================
+    function startQuiz(questions) {
+      let idx = 0, score = 0;
+      const showQ = () => {
+        const q = questions[idx];
+        openModal(`
+          <div class="space-between">
+            <span class="badge">سؤال ${idx + 1} من ${questions.length}</span>
+            <button onclick="closeModal()">إغلاق</button>
+          </div>
+          <h3 class="auto-dir" style="margin:14px 0;">${q.question_text}</h3>
+          <div id="mcqOpts">
+            ${q.options.map((opt, i) => `
+              <button class="mcq-option auto-dir" onclick="answerQ(${i}, ${q.correct_option_index})">${opt}</button>
+            `).join('')}
+          </div>
+          <div id="mcqExp" class="muted auto-dir" style="margin-top:12px;"></div>
+          <div id="mcqNext" class="hidden" style="margin-top:12px;">
+            <button class="btn-primary" onclick="nextQ()">${idx + 1 < questions.length ? 'السؤال التالي' : 'عرض النتيجة'}</button>
+          </div>
+        `);
+        window.answerQ = (chosen, correct) => {
+          const btns = document.querySelectorAll('.mcq-option');
+          btns.forEach((b, i) => {
+            b.disabled = true;
+            if (i === correct) b.classList.add('correct');
+            if (i === chosen && chosen !== correct) b.classList.add('wrong');
+          });
+          if (chosen === correct) score++;
+          if (q.explanation) document.getElementById('mcqExp').innerHTML = `💡 <strong>التوضيح:</strong> ${q.explanation}`;
+          document.getElementById('mcqNext').classList.remove('hidden');
+        };
+        window.nextQ = () => {
+          idx++;
+          if (idx < questions.length) showQ();
+          else openModal(`
+            <div style="text-align:center;">
+              <h2>انتهى الكويز! 🎉</h2>
+              <h1 style="color:var(--primary);">${score} / ${questions.length}</h1>
+              <button class="btn-primary" onclick="closeModal()">تم</button>
+            </div>
+          `);
+        };
+      };
+      showQ();
+    }
+
+    function startFlashcards(cards) {
+      let idx = 0, flipped = false;
+      const showCard = () => {
+        const c = cards[idx];
+        openModal(`
+          <div class="space-between">
+            <span class="badge">كارت ${idx + 1} من ${cards.length}</span>
+            <button onclick="closeModal()">إغلاق</button>
+          </div>
+          <div class="flashcard auto-dir" onclick="flipCard()">${flipped ? c.back_text : c.front_text}</div>
+          <div class="space-between">
+            <button onclick="prevCard()" ${idx === 0 ? 'disabled' : ''}>السابق</button>
+            <span class="muted">اضغط على الكارت لقلبه</span>
+            <button class="btn-primary" onclick="nextCard()">${idx + 1 < cards.length ? 'التالي' : 'إنهاء'}</button>
+          </div>
+        `);
+        window.flipCard = () => { flipped = !flipped; showCard(); };
+        window.prevCard = () => { if (idx > 0) { idx--; flipped = false; showCard(); } };
+        window.nextCard = () => { if (idx + 1 < cards.length) { idx++; flipped = false; showCard(); } else closeModal(); };
+      };
+      showCard();
+    }
+
+    // =========================================================================
+    // 7. لوحة تحكم الليدر (Leader Panel)
+    // =========================================================================
+    function openLeaderPanel() {
+      openModal(`
+        <div class="space-between">
+          <h3 style="margin:0;">⚙️ لوحة تحكم الليدر</h3>
+          <button onclick="closeModal()">إغلاق</button>
+        </div>
+        <div class="tabs">
+          <button class="tab active" onclick="renderLeaderSubjectForm()">+ مادة</button>
+          <button class="tab" onclick="renderLeaderLectureForm()">+ محاضرة</button>
+          <button class="tab" onclick="renderLeaderMcqPrompt()">برومبت الأسئلة</button>
+        </div>
+        <div id="leaderBody"></div>
+      `);
+      renderLeaderSubjectForm();
+    }
+
+    function renderLeaderSubjectForm() {
+      document.getElementById('leaderBody').innerHTML = `
+        <label>اسم المادة</label>
+        <input id="subName" placeholder="مثال: Toxicology" />
+        <label>كود المادة (بالإنجليزي)</label>
+        <input id="subCode" placeholder="TOX-301" />
+        <label>الترم</label>
+        <input id="subTerm" placeholder="Term 1 - 2026" />
+        <button class="btn-primary" onclick="addSubject()">إضافة المادة</button>
+      `;
+    }
+
+    async function addSubject() {
+      const name = document.getElementById('subName').value.trim();
+      const code = document.getElementById('subCode').value.trim();
+      const term_label = document.getElementById('subTerm').value.trim();
+      if (!name || !code) return showToast('أدخل الاسم والكود', true);
+      const { error } = await db.from('subjects').insert({ name, code, term_label, updated_by: state.user.id });
+      if (error) return showToast(error.message, true);
+      showToast('تم إضافة المادة!');
+      await loadSubjects(true);
+      closeModal();
+      render();
+    }
+
+    function renderLeaderLectureForm() {
+      document.getElementById('leaderBody').innerHTML = `
+        <label>المادة</label>
+        <select id="lecSub">${state.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select>
+        <label>النوع</label>
+        <select id="lecType">
+          <option value="lecture">محاضرة نظري</option>
+          <option value="practical">عملي / سكشن</option>
+          <option value="revision">مراجعة</option>
+          <option value="exam_bank">امتحانات</option>
+        </select>
+        <label>عنوان المحاضرة</label>
+        <input id="lecTitle" placeholder="مثال: Organophosphates Poisoning" />
+        <label>رابط PDF (اختياري)</label>
+        <input id="lecPdf" placeholder="https://..." />
+        <label>رابط بديل (Telegram مثلاً)</label>
+        <input id="lecBackup" placeholder="https://..." />
+        <label>رابط فيديو (اختياري)</label>
+        <input id="lecVideo" placeholder="https://..." />
+        <label>ملخص سريع (اختياري)</label>
+        <textarea id="lecNote" rows="2"></textarea>
+        <button class="btn-primary" onclick="addLecture()">إضافة المحتوى</button>
+      `;
+    }
+
+    async function addLecture() {
+      const payload = {
+        subject_id: document.getElementById('lecSub').value,
+        content_type: document.getElementById('lecType').value,
+        title: document.getElementById('lecTitle').value.trim(),
+        pdf_url: document.getElementById('lecPdf').value.trim() || null,
+        backup_url: document.getElementById('lecBackup').value.trim() || null,
+        video_url: document.getElementById('lecVideo').value.trim() || null,
+        summary_note: document.getElementById('lecNote').value.trim() || null,
+        created_by: state.user.id
+      };
+      if (!payload.title) return showToast('أدخل العنوان', true);
+      const { error } = await db.from('lectures').insert(payload);
+      if (error) return showToast(error.message, true);
+      showToast('تم إضافة المحاضرة!');
+      closeModal();
+      if (state.currentSubject) openSubject(state.currentSubject);
+    }
+
+    function renderLeaderMcqPrompt() {
+      const prompt = `حول محتوى المحاضرة المرفقة إلى 20 سؤال MCQ بصيغة JSON Array فقط:\n[{"question_text":"...","options":["A","B","C","D"],"correct_option_index":0,"explanation":"..."}]`;
+      document.getElementById('leaderBody').innerHTML = `
+        <p class="muted">انسخ البرومبت ده وابعته لأي AI مع PDF المحاضرة لتحويله لأسئلة جاهزة:</p>
+        <textarea rows="5" readonly>${prompt}</textarea>
+        <button class="btn-primary" onclick="navigator.clipboard.writeText(\`${prompt.replace(/\n/g,'\\n')}\`); showToast('تم النسخ!')">نسخ البرومبت</button>
+      `;
+    }
+
+    // بدء التشغيل
+    (async () => {
+      await initAuth();
+      await loadSubjects();
+      render();
+    })();
+  </script>
+</body>
+</html>

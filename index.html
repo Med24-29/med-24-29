@@ -467,7 +467,6 @@
             ${l.video_url ? `<a class="btn" href="${l.video_url}" target="_blank">🎥 مشاهدة الفيديو</a>` : ''}
             ${(mcqs?.length || 0) > 0 ? `<button class="btn-success" onclick='startQuiz(${JSON.stringify(mcqs).replace(/'/g, "&apos;")})'>📝 كويز (${mcqs.length})</button>` : ''}
             ${(cards?.length || 0) > 0 ? `<button onclick='startFlashcards(${JSON.stringify(cards).replace(/'/g, "&apos;")})'>🗂️ كروت مراجعة (${cards.length})</button>` : ''}
-            <button class="btn-danger" onclick="reportBrokenLink('${l.id}')">⚠️ إبلاغ عن رابط لا يعمل</button>
           </div>
         </div>
 

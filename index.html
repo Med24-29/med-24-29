@@ -542,7 +542,7 @@
             <button class="btn-primary" onclick="nextQ()">${idx + 1 < questions.length ? 'السؤال التالي' : 'عرض النتيجة'}</button>
           </div>
         `);
-                window.answerQ = (chosen, correct) => {
+        window.answerQ = (chosen, correct) => {
           const btns = document.querySelectorAll('.mcq-option');
           btns.forEach((b, i) => {
             b.disabled = true;
@@ -603,7 +603,6 @@
         <div class="tabs" id="leaderTabs">
           <button class="tab active" data-ltab="sub" onclick="switchLeaderTab('sub')">+ مادة</button>
           <button class="tab" data-ltab="lec" onclick="switchLeaderTab('lec')">+ محاضرة</button>
-          <button class="tab" data-ltab="mcq" onclick="switchLeaderTab('mcq')">برومبت الأسئلة</button>
           ${isSuperAdmin() ? `<button class="tab" data-ltab="leaders" onclick="switchLeaderTab('leaders')">👥 الليدرز</button>` : ''}
         </div>
         <div id="leaderBody"></div>
@@ -618,7 +617,6 @@
       if (tab === 'sub') renderLeaderSubjectForm();
       else if (tab === 'lec') renderLeaderLectureForm();
       else if (tab === 'leaders' && isSuperAdmin()) renderSuperAdminLeaders();
-      else renderLeaderMcqPrompt();
     }
 
     function renderLeaderSubjectForm() {
@@ -787,15 +785,6 @@
       if (state.currentSubject) openSubject(state.currentSubject);
     }
 
-    function renderLeaderMcqPrompt() {
-      const prompt = `حول محتوى المحاضرة المرفقة إلى 20 سؤال MCQ بصيغة JSON Array فقط:\n[{"question_text":"...","options":["A","B","C","D"],"correct_option_index":0,"explanation":"..."}]`;
-      document.getElementById('leaderBody').innerHTML = `
-        <p class="muted">انسخ البرومبت ده وابعته لأي AI مع PDF المحاضرة لتحويله لأسئلة جاهزة:</p>
-        <textarea rows="5" readonly>${prompt}</textarea>
-        <button class="btn-primary" onclick="navigator.clipboard.writeText(\`${prompt.replace(/\n/g,'\\n')}\`); showToast('تم النسخ!')">نسخ البرومبت</button>
-      `;
-    }
-
     // =========================================================================
     // 8. إدارة الليدرز (مخصصة لك فقط - Super Admin)
     // =========================================================================
@@ -880,4 +869,3 @@
   </script>
 </body>
 </html>
-

@@ -427,6 +427,7 @@
                   </div>
                   <h3 class="auto-dir" style="margin:10px 0 6px;">${l.title}</h3>
                   <div class="muted">${l.pdf_url ? '📄 PDF ' : ''}${l.video_url ? '🎥 فيديو' : ''}</div>
+                  ${l.uploaded_by ? `<div style="margin-top:6px;"><span class="badge badge-warn">Uploaded by: ${l.uploaded_by}</span></div>` : ''}
                   ${isLeader() ? `
                     <div class="leader-actions" onclick="event.stopPropagation()">
                       <button class="btn-sm btn-danger" onclick="deleteLecture('${l.id}', '${l.title.replace(/'/g, '')}')">🗑️ حذف</button>
@@ -455,9 +456,10 @@
 
         <div class="card" style="margin-top:14px;">
           <div class="space-between">
-            <h2 class="auto-dir" style="margin-top:0;">${l.title}</h2>
+            <h2 class="auto-dir" style="margin-top:0; margin-bottom:4px;">${l.title}</h2>
             ${isLeader() ? `<button class="btn-sm btn-danger" onclick="deleteLecture('${l.id}', '${l.title.replace(/'/g, '')}', true)">🗑️ حذف المحاضرة</button>` : ''}
           </div>
+          ${l.uploaded_by ? `<div style="margin-bottom:10px;"><span class="badge badge-warn">Uploaded by: ${l.uploaded_by}</span></div>` : ''}
           ${l.summary_note ? `<p class="auto-dir" style="white-space:pre-line;">${l.summary_note}</p>` : ''}
           <div class="row" style="margin-top:12px;">
             ${l.pdf_url ? `
@@ -745,7 +747,8 @@
         backup_url: document.getElementById('lecBackup').value.trim() || null,
         video_url: document.getElementById('lecVideo').value.trim() || null,
         summary_note: document.getElementById('lecNote').value.trim() || null,
-        created_by: state.user.id
+        created_by: state.user.id,
+        uploaded_by: state.profile?.full_name || state.user.email.split('@')[0]
       };
 
       const fileInput = document.getElementById('lecFile');

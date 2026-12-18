@@ -514,4 +514,32 @@
       const is_anonymous = document.getElementById('anonCheck').checked;
       if (!content) return showToast('اكتب الكومنت الأول', true);
       const { error } = await db.from('comments').insert({ lecture_id: lecId, user_id: state.user.id, content, is_anonymous });
-      if (error) return
+      if (error) return showToast(error.message, true);
+      showToast('تم إضافة الكومنت');
+      render();
+    }
+
+    // =========================================================================
+    // 6. الكويزات (MCQs) وكروت المراجعة (Flashcards)
+    // =========================================================================
+    function startQuiz(questions) {
+      let idx = 0, score = 0;
+      const showQ = () => {
+        const q = questions[idx];
+        openModal(`
+          <div class="space-between">
+            <span class="badge">سؤال ${idx + 1} من ${questions.length}</span>
+            <button onclick="closeModal()">إغلاق</button>
+          </div>
+          <h3 class="auto-dir" style="margin:14px 0;">${q.question_text}</h3>
+          <div id="mcqOpts">
+            ${q.options.map((opt, i) => `
+              <button class="mcq-option auto-dir" onclick="answerQ(${i}, ${q.correct_option_index})">${opt}</button>
+            `).join('')}
+          </div>
+          <div id="mcqExp" class="muted auto-dir" style="margin-top:12px;"></div>
+          <div id="mcqNext" class="hidden" style="margin-top:12px;">
+            <button class="btn-primary" onclick="nextQ()">${idx + 1 < questions.length ? 'السؤال التالي' : 'عرض النتيجة'}</button>
+          </div>
+        `);
+        window.answerQ = (

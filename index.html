@@ -542,4 +542,342 @@
             <button class="btn-primary" onclick="nextQ()">${idx + 1 < questions.length ? 'السؤال التالي' : 'عرض النتيجة'}</button>
           </div>
         `);
-        window.answerQ = (
+                window.answerQ = (chosen, correct) => {
+          const btns = document.querySelectorAll('.mcq-option');
+          btns.forEach((b, i) => {
+            b.disabled = true;
+            if (i === correct) b.classList.add('correct');
+            if (i === chosen && chosen !== correct) b.classList.add('wrong');
+          });
+          if (chosen === correct) score++;
+          if (q.explanation) document.getElementById('mcqExp').innerHTML = `💡 <strong>التوضيح:</strong> ${q.explanation}`;
+          document.getElementById('mcqNext').classList.remove('hidden');
+        };
+        window.nextQ = () => {
+          idx++;
+          if (idx < questions.length) showQ();
+          else openModal(`
+            <div style="text-align:center;">
+              <h2>انتهى الكويز! 🎉</h2>
+              <h1 style="color:var(--primary);">${score} / ${questions.length}</h1>
+              <button class="btn-primary" onclick="closeModal()">تم</button>
+            </div>
+          `);
+        };
+      };
+      showQ();
+    }
+
+    function startFlashcards(cards) {
+      let idx = 0, flipped = false;
+      const showCard = () => {
+        const c = cards[idx];
+        openModal(`
+          <div class="space-between">
+            <span class="badge">كارت ${idx + 1} من ${cards.length}</span>
+            <button onclick="closeModal()">إغلاق</button>
+          </div>
+          <div class="flashcard auto-dir" onclick="flipCard()">${flipped ? c.back_text : c.front_text}</div>
+          <div class="space-between">
+            <button onclick="prevCard()" ${idx === 0 ? 'disabled' : ''}>السابق</button>
+            <span class="muted">اضغط على الكارت لقلبه</span>
+            <button class="btn-primary" onclick="nextCard()">${idx + 1 < cards.length ? 'التالي' : 'إنهاء'}</button>
+          </div>
+        `);
+        window.flipCard = () => { flipped = !flipped; showCard(); };
+        window.prevCard = () => { if (idx > 0) { idx--; flipped = false; showCard(); } };
+        window.nextCard = () => { if (idx + 1 < cards.length) { idx++; flipped = false; showCard(); } else closeModal(); };
+      };
+      showCard();
+    }
+
+    // =========================================================================
+    // 7. لوحة تحكم الليدر (إضافة + تعديل + حذف + رفع PDF)
+    // =========================================================================
+    function openLeaderPanel() {
+      openModal(`
+        <div class="space-between">
+          <h3 style="margin:0;">⚙️ لوحة تحكم الليدر</h3>
+          <button onclick="closeModal()">إغلاق</button>
+        </div>
+        <div class="tabs" id="leaderTabs">
+          <button class="tab active" data-ltab="sub" onclick="switchLeaderTab('sub')">+ مادة</button>
+          <button class="tab" data-ltab="lec" onclick="switchLeaderTab('lec')">+ محاضرة</button>
+          <button class="tab" data-ltab="mcq" onclick="switchLeaderTab('mcq')">برومبت الأسئلة</button>
+          ${isSuperAdmin() ? `<button class="tab" data-ltab="leaders" onclick="switchLeaderTab('leaders')">👥 الليدرز</button>` : ''}
+        </div>
+        <div id="leaderBody"></div>
+      `);
+      switchLeaderTab('sub');
+    }
+
+    function switchLeaderTab(tab) {
+      document.querySelectorAll('#leaderTabs .tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.ltab === tab);
+      });
+      if (tab === 'sub') renderLeaderSubjectForm();
+      else if (tab === 'lec') renderLeaderLectureForm();
+      else if (tab === 'leaders' && isSuperAdmin()) renderSuperAdminLeaders();
+      else renderLeaderMcqPrompt();
+    }
+
+    function renderLeaderSubjectForm() {
+      document.getElementById('leaderBody').innerHTML = `
+        <label>اسم المادة</label>
+        <input id="subName" placeholder="مثال: Toxicology" />
+        <label>كود المادة (بالإنجليزي)</label>
+        <input id="subCode" placeholder="TOX-301" />
+        <label>الترم</label>
+        <input id="subTerm" placeholder="Term 1 - 2026" />
+        <button class="btn-primary" onclick="addSubject()">إضافة المادة</button>
+      `;
+    }
+
+    async function addSubject() {
+      const name = document.getElementById('subName').value.trim();
+      const code = document.getElementById('subCode').value.trim();
+      const term_label = document.getElementById('subTerm').value.trim();
+      if (!name || !code) return showToast('أدخل الاسم والكود', true);
+      const { error } = await db.from('subjects').insert({ name, code, term_label, updated_by: state.user.id });
+      if (error) return showToast(error.message, true);
+      showToast('تم إضافة المادة!');
+      await loadSubjects(true);
+      closeModal();
+      render();
+    }
+
+    function openEditSubjectModal(s) {
+      openModal(`
+        <div class="space-between">
+          <h3 style="margin:0;">✏️ تعديل المادة</h3>
+          <button onclick="closeModal()">إغلاق</button>
+        </div>
+        <div style="margin-top:14px;">
+          <label>اسم المادة</label>
+          <input id="editSubName" value="${s.name}" />
+          <label>كود المادة</label>
+          <input id="editSubCode" value="${s.code}" />
+          <label>الترم</label>
+          <input id="editSubTerm" value="${s.term_label || ''}" />
+          <label>الحالة</label>
+          <select id="editSubActive">
+            <option value="true" ${s.is_active ? 'selected' : ''}>نشطة (الترم الحالي)</option>
+            <option value="false" ${!s.is_active ? 'selected' : ''}>مؤرشفة (الأرشيف)</option>
+          </select>
+          <button class="btn-primary" onclick="saveEditSubject('${s.id}')">حفظ التعديلات</button>
+        </div>
+      `);
+    }
+
+    async function saveEditSubject(id) {
+      const name = document.getElementById('editSubName').value.trim();
+      const code = document.getElementById('editSubCode').value.trim();
+      const term_label = document.getElementById('editSubTerm').value.trim();
+      const is_active = document.getElementById('editSubActive').value === 'true';
+      if (!name || !code) return showToast('أدخل الاسم والكود', true);
+      const { error } = await db.from('subjects').update({ name, code, term_label, is_active }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast('تم تحديث المادة!');
+      await loadSubjects(true);
+      closeModal();
+      render();
+    }
+
+    async function deleteSubject(id, name) {
+      if (!confirm(`هل أنت متأكد من حذف مادة "${name}"؟`)) return;
+      const { error } = await db.from('subjects').update({ is_deleted: true }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast('تم حذف المادة');
+      await loadSubjects(true);
+      render();
+    }
+
+    async function deleteLecture(id, title, goBack = false) {
+      if (!confirm(`هل أنت متأكد من حذف محاضرة "${title}"؟`)) return;
+      const { error } = await db.from('lectures').update({ is_deleted: true }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast('تم حذف المحاضرة');
+      if (goBack) state.currentLecture = null;
+      if (state.currentSubject) openSubject(state.currentSubject);
+      else render();
+    }
+
+    function renderLeaderLectureForm() {
+      if (state.subjects.length === 0) {
+        document.getElementById('leaderBody').innerHTML = `<p class="muted">أضف مادة واحدة على الأقل الأول من تبويب "+ مادة".</p>`;
+        return;
+      }
+      document.getElementById('leaderBody').innerHTML = `
+        <label>المادة</label>
+        <select id="lecSub">${state.subjects.map(s => `<option value="${s.id}" ${state.currentSubject?.id === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}</select>
+        <label>النوع</label>
+        <select id="lecType">
+          <option value="lecture">محاضرة نظري</option>
+          <option value="files">ملفات</option>
+          <option value="practical">عملي / سكشن</option>
+          <option value="revision">مراجعة</option>
+          <option value="exam_bank">امتحانات</option>
+        </select>
+        <label>عنوان المحاضرة</label>
+        <input id="lecTitle" placeholder="مثال: Organophosphates Poisoning" />
+        <label>ارفع ملف PDF من جهازك (اختياري)</label>
+        <input type="file" id="lecFile" accept=".pdf" />
+        <label>أو رابط PDF جاهز (اختياري)</label>
+        <input id="lecPdf" placeholder="https://..." />
+        <label>رابط بديل (Telegram مثلاً)</label>
+        <input id="lecBackup" placeholder="https://..." />
+        <label>رابط فيديو (اختياري)</label>
+        <input id="lecVideo" placeholder="https://..." />
+        <label>ملخص سريع (اختياري)</label>
+        <textarea id="lecNote" rows="2"></textarea>
+        <button id="saveLecBtn" class="btn-primary" onclick="addLecture()">إضافة المحتوى</button>
+      `;
+    }
+
+    async function addLecture() {
+      const btn = document.getElementById('saveLecBtn');
+      const title = document.getElementById('lecTitle').value.trim();
+      if (!title) return showToast('أدخل عنوان المحاضرة', true);
+
+      const payload = {
+        subject_id: document.getElementById('lecSub').value,
+        content_type: document.getElementById('lecType').value,
+        title,
+        pdf_url: document.getElementById('lecPdf').value.trim() || null,
+        backup_url: document.getElementById('lecBackup').value.trim() || null,
+        video_url: document.getElementById('lecVideo').value.trim() || null,
+        summary_note: document.getElementById('lecNote').value.trim() || null,
+        created_by: state.user.id
+      };
+
+      const fileInput = document.getElementById('lecFile');
+      if (fileInput && fileInput.files && fileInput.files.length > 0) {
+        btn.disabled = true;
+        btn.textContent = 'جاري رفع الـ PDF...';
+        const file = fileInput.files[0];
+        const fileExt = file.name.split('.').pop();
+        const filePath = `lectures/${Date.now()}_${Math.random().toString(36).slice(2)}.${fileExt}`;
+
+        const { error: uploadError } = await db.storage
+          .from('lectures-bucket')
+          .upload(filePath, file, { contentType: 'application/pdf', upsert: false });
+
+        if (uploadError) {
+          btn.disabled = false;
+          btn.textContent = 'إضافة المحتوى';
+          return showToast('فشل رفع الملف: ' + uploadError.message, true);
+        }
+
+        const { data: { publicUrl } } = db.storage
+          .from('lectures-bucket')
+          .getPublicUrl(filePath);
+
+        payload.pdf_url = publicUrl;
+      }
+
+      const { error } = await db.from('lectures').insert(payload);
+      if (error) {
+        btn.disabled = false;
+        btn.textContent = 'إضافة المحتوى';
+        return showToast(error.message, true);
+      }
+
+      showToast('تم إضافة المحاضرة بنجاح! 🎉');
+      closeModal();
+      if (state.currentSubject) openSubject(state.currentSubject);
+    }
+
+    function renderLeaderMcqPrompt() {
+      const prompt = `حول محتوى المحاضرة المرفقة إلى 20 سؤال MCQ بصيغة JSON Array فقط:\n[{"question_text":"...","options":["A","B","C","D"],"correct_option_index":0,"explanation":"..."}]`;
+      document.getElementById('leaderBody').innerHTML = `
+        <p class="muted">انسخ البرومبت ده وابعته لأي AI مع PDF المحاضرة لتحويله لأسئلة جاهزة:</p>
+        <textarea rows="5" readonly>${prompt}</textarea>
+        <button class="btn-primary" onclick="navigator.clipboard.writeText(\`${prompt.replace(/\n/g,'\\n')}\`); showToast('تم النسخ!')">نسخ البرومبت</button>
+      `;
+    }
+
+    // =========================================================================
+    // 8. إدارة الليدرز (مخصصة لك فقط - Super Admin)
+    // =========================================================================
+    async function renderSuperAdminLeaders() {
+      document.getElementById('leaderBody').innerHTML = `<p class="muted">جاري تحميل قائمة الحسابات...</p>`;
+      const { data: users, error } = await db
+        .from('profiles')
+        .select('id, full_name, role, is_super_admin')
+        .order('full_name', { ascending: true });
+
+      if (error) {
+        document.getElementById('leaderBody').innerHTML = `<p style="color:var(--danger)">${error.message}</p>`;
+        return;
+      }
+
+      document.getElementById('leaderBody').innerHTML = `
+        <p class="muted">كل الأسماء المسجلة على المنصة (${users.length}) — التحكم في صلاحية الليدر يظهر لك أنت فقط:</p>
+        <div style="display:flex; flex-direction:column; gap:8px; max-height:320px; overflow-y:auto;">
+          ${users.map(u => `
+            <div class="space-between" style="background:var(--bg); padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+              <div>
+                <strong>${u.full_name || 'بدون اسم'}</strong>
+                <span class="badge ${u.role === 'leader' ? 'badge-success' : ''}" style="margin-right:6px;">
+                  ${u.is_super_admin ? 'سوبر ليدر' : u.role === 'leader' ? 'ليدر' : 'طالب'}
+                </span>
+              </div>
+              ${!u.is_super_admin ? `
+                <button class="btn-sm ${u.role === 'leader' ? 'btn-danger' : 'btn-primary'}"
+                  onclick="toggleLeaderRole('${u.id}', '${u.role === 'leader' ? 'student' : 'leader'}')">
+                  ${u.role === 'leader' ? 'إزالة ليدر' : 'تعيين ليدر'}
+                </button>
+              ` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    async function toggleLeaderRole(userId, newRole) {
+      if (!isSuperAdmin()) return showToast('غير مصرح لك بهذا الإجراء', true);
+      const { error } = await db.from('profiles').update({ role: newRole }).eq('id', userId);
+      if (error) return showToast(error.message, true);
+      showToast(newRole === 'leader' ? 'تم تعيينه كليدر بنجاح!' : 'تم إزالة صلاحية الليدر');
+      renderSuperAdminLeaders();
+    }
+
+    async function downloadOrSharePdf(url, fileName) {
+      showToast('جاري تجهيز الملف...');
+      try {
+        const res = await fetch(url);
+        const blob = await res.blob();
+        const file = new File([blob], fileName, { type: 'application/pdf' });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: fileName
+          });
+          return;
+        }
+
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(blobUrl);
+        showToast('تم تحميل الملف! افتحه من التنزيلات في تطبيق الـ Note');
+      } catch (e) {
+        window.open(url, '_blank');
+      }
+    }
+
+    // بدء التشغيل
+    (async () => {
+      await initAuth();
+      await loadSubjects();
+      render();
+    })();
+  </script>
+</body>
+</html>
+

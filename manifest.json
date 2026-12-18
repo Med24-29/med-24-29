@@ -1,0 +1,16 @@
+{
+  "name": "Med 24-29",
+  "short_name": "Med 24-29",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#f59e0b",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3209/3209074.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

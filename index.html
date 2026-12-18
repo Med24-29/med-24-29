@@ -397,7 +397,7 @@
       const s = state.currentSubject;
       const types = [
         { id: 'lecture', label: '📖 محاضرات' },
-        { id: 'practical', label: ' 📂 ملفات ' },
+        { id: 'files', label: '📂 ملفات' },
         { id: 'practical', label: '🔬 عملي / سكاشن' },
         { id: 'revision', label: '⭐ مراجعات' },
         { id: 'exam_bank', label: '📝 امتحانات' }
@@ -459,7 +459,10 @@
           </div>
           ${l.summary_note ? `<p class="auto-dir" style="white-space:pre-line;">${l.summary_note}</p>` : ''}
           <div class="row" style="margin-top:12px;">
-            ${l.pdf_url ? `<a class="btn btn-primary" href="${l.pdf_url}" target="_blank">📄 فتح ملف PDF</a>` : ''}
+            ${l.pdf_url ? `
+              <a class="btn btn-primary" href="${l.pdf_url}" target="_blank">📄 فتح ملف PDF</a>
+              <button class="btn" onclick="downloadOrSharePdf('${l.pdf_url}', '${l.title.replace(/'/g, '')}.pdf')">📥 تحميل / فتح في Note</button>
+            ` : ''}
             ${l.backup_url ? `<a class="btn" href="${l.backup_url}" target="_blank">🔗 رابط بديل</a>` : ''}
             ${l.video_url ? `<a class="btn" href="${l.video_url}" target="_blank">🎥 مشاهدة الفيديو</a>` : ''}
             ${(mcqs?.length || 0) > 0 ? `<button class="btn-success" onclick='startQuiz(${JSON.stringify(mcqs).replace(/'/g, "&apos;")})'>📝 كويز (${mcqs.length})</button>` : ''}
@@ -715,7 +718,7 @@
         <label>النوع</label>
         <select id="lecType">
           <option value="lecture">محاضرة نظري</option>
-          <option value="lecture">ملفات </option>
+          <option value="files">ملفات</option>
           <option value="practical">عملي / سكشن</option>
           <option value="revision">مراجعة</option>
           <option value="exam_bank">امتحانات</option>
@@ -796,6 +799,35 @@
         <textarea rows="5" readonly>${prompt}</textarea>
         <button class="btn-primary" onclick="navigator.clipboard.writeText(\`${prompt.replace(/\n/g,'\\n')}\`); showToast('تم النسخ!')">نسخ البرومبت</button>
       `;
+    }
+
+    async function downloadOrSharePdf(url, fileName) {
+      showToast('جاري تجهيز الملف...');
+      try {
+        const res = await fetch(url);
+        const blob = await res.blob();
+        const file = new File([blob], fileName, { type: 'application/pdf' });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: fileName
+          });
+          return;
+        }
+
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(blobUrl);
+        showToast('تم تحميل الملف! افتحه من التنزيلات في تطبيق الـ Note');
+      } catch (e) {
+        window.open(url, '_blank');
+      }
     }
 
     // بدء التشغيل

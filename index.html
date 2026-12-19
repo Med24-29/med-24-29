@@ -421,7 +421,7 @@
                 const subName = state.subjects.find(s => s.id === q.subject_id)?.name || '';
                 const done = state.completedSet.has(q.id);
                 return `
-                  <div class="card clickable" onclick='${!state.user ? 'requireLoginForQuiz()' : `openExamBankItem('${q.id}')`}'>
+                  <div class="card clickable" onclick="${!state.user ? 'requireLoginForQuiz()' : `openExamBankItem('${q.id}')`}">
                     <div class="space-between">
                       <span class="badge ${!state.user ? 'badge-warn' : (done ? 'badge-success' : '')}">
                         ${!state.user ? '🔒 للطلاب المسجلين' : (done ? '✓ مكتمل' : '📝 كويز تفاعلي')}
@@ -584,7 +584,8 @@
 
     async function openExamBankItem(lecId) {
       if (!state.user) return requireLoginForQuiz();
-      const { data: mcqs } = await db.from('mcqs').select('*').eq('lecture_id', lecId).eq('is_deleted', false);
+      const { data: mcqs, error } = await db.from('mcqs').select('*').eq('lecture_id', lecId).eq('is_deleted', false);
+      if (error) return showToast('خطأ في تحميل الكويز: ' + error.message, true);
       if (!mcqs || mcqs.length === 0) return showToast('مفيش أسئلة مضافة في الكويز ده لسه', true);
       startQuiz(mcqs);
     }
@@ -593,6 +594,7 @@
       let idx = 0, score = 0;
       const showQ = () => {
         const q = questions[idx];
+        const opts = Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]');
         openModal(`
           <div class="space-between">
             <span class="badge">سؤال ${idx + 1} من ${questions.length}</span>
@@ -600,7 +602,7 @@
           </div>
           <h3 class="auto-dir" style="margin:14px 0;">${q.question_text}</h3>
           <div id="mcqOpts">
-            ${q.options.map((opt, i) => `
+            ${opts.map((opt, i) => `
               <button class="mcq-option auto-dir" onclick="answerQ(${i}, ${q.correct_option_index})">${opt}</button>
             `).join('')}
           </div>

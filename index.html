@@ -84,6 +84,18 @@
     }
     .mcq-option.correct { background: rgba(34,197,94,0.2); border-color: var(--success); color: var(--success); }
     .mcq-option.wrong { background: rgba(239,68,68,0.2); border-color: var(--danger); color: var(--danger); }
+    .quiz-nav-grid {
+      display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0;
+    }
+    .q-pill {
+      min-width: 36px; height: 36px; padding: 0 8px; border-radius: 9px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 0.85rem; font-weight: 700; cursor: pointer;
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    }
+    .q-pill.current { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(56,189,248,0.35); }
+    .q-pill.ans-correct { background: rgba(34,197,94,0.2); border-color: var(--success); color: var(--success); }
+    .q-pill.ans-wrong { background: rgba(239,68,68,0.2); border-color: var(--danger); color: var(--danger); }
     .flashcard {
       min-height: 180px; display: flex; align-items: center; justify-content: center; text-align: center;
       font-size: 1.2rem; font-weight: 700; cursor: pointer; background: var(--bg);
@@ -169,6 +181,7 @@
       currentType: 'lecture',
       lectures: [],
       currentLecture: null,
+      activeQuiz: null,
       completedSet: new Set(JSON.parse(localStorage.getItem('med_completed_lectures') || '[]')),
       theme: localStorage.getItem('med_theme') || 'dark'
     };
@@ -341,12 +354,14 @@
     function goHome() {
       state.currentSubject = null;
       state.currentLecture = null;
+      state.activeQuiz = null;
       render();
     }
 
     async function openSubject(subject) {
       state.currentSubject = subject;
       state.currentLecture = null;
+      state.activeQuiz = null;
       const { data } = await db.from('lectures').select('*').eq('subject_id', subject.id).eq('is_deleted', false).order('created_at', { ascending: true });
       state.lectures = data || [];
       render();
@@ -354,11 +369,13 @@
 
     async function openLecture(lec) {
       state.currentLecture = lec;
+      state.activeQuiz = null;
       render();
     }
 
     function render() {
       const app = document.getElementById('app');
+      if (state.activeQuiz) return renderQuizView(app);
       if (state.currentLecture) return renderLectureView(app);
       if (state.currentSubject) return renderSubjectView(app);
       renderHomeView(app);
@@ -521,7 +538,7 @@
             ` : ''}
             ${l.backup_url ? `<a class="btn" href="${l.backup_url}" target="_blank">🔗 رابط بديل</a>` : ''}
             ${l.video_url ? `<a class="btn" href="${l.video_url}" target="_blank">🎥 مشاهدة الفيديو</a>` : ''}
-            ${(mcqs?.length || 0) > 0 ? `<button class="btn-success" onclick='${state.user ? `startQuiz(${JSON.stringify(mcqs).replace(/'/g, "&apos;")})` : `requireLoginForQuiz()`}'>${state.user ? '📝' : '🔒'} كويز (${mcqs.length})</button>` : ''}
+            ${(mcqs?.length || 0) > 0 ? `<button class="btn-success" onclick='${state.user ? `startQuiz(${JSON.stringify(mcqs).replace(/'/g, "&apos;")}, "${l.title.replace(/"/g, '')}")` : `requireLoginForQuiz()`}'>${state.user ? '📝' : '🔒'} كويز (${mcqs.length})</button>` : ''}
             ${(cards?.length || 0) > 0 ? `<button onclick='startFlashcards(${JSON.stringify(cards).replace(/'/g, "&apos;")})'>🗂️ كروت مراجعة (${cards.length})</button>` : ''}
           </div>
         </div>
@@ -575,7 +592,7 @@
     }
 
     // =========================================================================
-    // 6. الكويزات (MCQs) وكروت المراجعة (Flashcards)
+    // 6. الكويزات (MCQs) - شاشة كاملة مع التنقل بين الأسئلة
     // =========================================================================
     function requireLoginForQuiz() {
       showToast('سجّل دخولك الأول عشان تفتح الـ Exam bank وتبدأ الحل 🔒', true);
@@ -587,54 +604,108 @@
       const { data: mcqs, error } = await db.from('mcqs').select('*').eq('lecture_id', lecId).eq('is_deleted', false);
       if (error) return showToast('خطأ في تحميل الكويز: ' + error.message, true);
       if (!mcqs || mcqs.length === 0) return showToast('مفيش أسئلة مضافة في الكويز ده لسه', true);
-      startQuiz(mcqs);
+      const quizObj = state.examBank.find(q => q.id === lecId);
+      startQuiz(mcqs, quizObj?.title || 'كويز تفاعلي');
     }
 
-    function startQuiz(questions) {
-      let idx = 0, score = 0;
-      const showQ = () => {
-        const q = questions[idx];
-        const opts = Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]');
-        openModal(`
-          <div class="space-between">
-            <span class="badge">سؤال ${idx + 1} من ${questions.length}</span>
-            <button onclick="closeModal()">إغلاق</button>
-          </div>
-          <h3 class="auto-dir" style="margin:14px 0;">${q.question_text}</h3>
-          <div id="mcqOpts">
-            ${opts.map((opt, i) => `
-              <button class="mcq-option auto-dir" onclick="answerQ(${i}, ${q.correct_option_index})">${opt}</button>
-            `).join('')}
-          </div>
-          <div id="mcqExp" class="muted auto-dir" style="margin-top:12px;"></div>
-          <div id="mcqNext" class="hidden" style="margin-top:12px;">
-            <button class="btn-primary" onclick="nextQ()">${idx + 1 < questions.length ? 'السؤال التالي' : 'عرض النتيجة'}</button>
-          </div>
-        `);
-        window.answerQ = (chosen, correct) => {
-          const btns = document.querySelectorAll('.mcq-option');
-          btns.forEach((b, i) => {
-            b.disabled = true;
-            if (i === correct) b.classList.add('correct');
-            if (i === chosen && chosen !== correct) b.classList.add('wrong');
-          });
-          if (chosen === correct) score++;
-          if (q.explanation) document.getElementById('mcqExp').innerHTML = `💡 <strong>التوضيح:</strong> ${q.explanation}`;
-          document.getElementById('mcqNext').classList.remove('hidden');
-        };
-        window.nextQ = () => {
-          idx++;
-          if (idx < questions.length) showQ();
-          else openModal(`
-            <div style="text-align:center;">
-              <h2>انتهى الكويز! 🎉</h2>
-              <h1 style="color:var(--primary);">${score} / ${questions.length}</h1>
-              <button class="btn-primary" onclick="closeModal()">تم</button>
-            </div>
-          `);
-        };
+    function startQuiz(questions, title = 'كويز تفاعلي') {
+      state.activeQuiz = {
+        title,
+        questions,
+        idx: 0,
+        answers: {},
+        finished: false
       };
-      showQ();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function exitQuiz() {
+      state.activeQuiz = null;
+      render();
+    }
+
+    function renderQuizView(app) {
+      const quiz = state.activeQuiz;
+      const total = quiz.questions.length;
+
+      if (quiz.finished) {
+        let score = 0;
+        quiz.questions.forEach((q, i) => {
+          if (quiz.answers[i] === q.correct_option_index) score++;
+        });
+        const pct = Math.round((score / total) * 100);
+        app.innerHTML = `
+          <div class="card" style="text-align:center; padding:32px 20px; margin-top:20px;">
+            <h2 style="margin-top:0;">انتهى الكويز! 🎉</h2>
+            <p class="muted auto-dir">${quiz.title}</p>
+            <h1 style="color:var(--primary); font-size:2.5rem; margin:12px 0;">${score} / ${total}</h1>
+            <p class="badge ${pct >= 50 ? 'badge-success' : 'badge-warn'}" style="font-size:1rem; padding:4px 14px;">${pct}%</p>
+            <div class="row" style="justify-content:center; margin-top:20px;">
+              <button onclick="state.activeQuiz.finished=false; state.activeQuiz.idx=0; render();">مراجعة الإجابات</button>
+              <button class="btn-primary" onclick="exitQuiz()">رجوع للمنصة</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const q = quiz.questions[quiz.idx];
+      const opts = Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]');
+      const chosen = quiz.answers[quiz.idx];
+      const isAnswered = chosen !== undefined;
+
+      app.innerHTML = `
+        <div class="space-between" style="margin-top:8px;">
+          <button onclick="exitQuiz()">→ خروج من الكويز</button>
+          <span class="badge">سؤال ${quiz.idx + 1} من ${total}</span>
+        </div>
+
+        <h3 class="auto-dir" style="margin:12px 0 6px;">${quiz.title}</h3>
+
+        <div class="quiz-nav-grid">
+          ${quiz.questions.map((item, i) => {
+            let cls = 'q-pill';
+            if (i === quiz.idx) cls += ' current';
+            if (quiz.answers[i] !== undefined) {
+              cls += quiz.answers[i] === item.correct_option_index ? ' ans-correct' : ' ans-wrong';
+            }
+            return `<button class="${cls}" onclick="state.activeQuiz.idx=${i}; render();">${i + 1}</button>`;
+          }).join('')}
+        </div>
+
+        <div class="card" style="margin-top:8px; padding:20px;">
+          <h3 class="auto-dir" style="margin-top:0; line-height:1.6;">${q.question_text}</h3>
+          <div>
+            ${opts.map((opt, i) => {
+              let cls = 'mcq-option auto-dir';
+              if (isAnswered) {
+                if (i === q.correct_option_index) cls += ' correct';
+                else if (i === chosen) cls += ' wrong';
+              }
+              return `<button class="${cls}" ${isAnswered ? 'disabled' : ''} onclick="selectQuizAnswer(${i})">${opt}</button>`;
+            }).join('')}
+          </div>
+          ${isAnswered && q.explanation ? `
+            <div style="margin-top:14px; padding:12px; border-radius:10px; background:var(--bg); border:1px solid var(--border);" class="auto-dir">
+              💡 <strong>التوضيح:</strong> ${q.explanation}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="space-between" style="margin-top:16px;">
+          <button onclick="state.activeQuiz.idx--; render();" ${quiz.idx === 0 ? 'disabled' : ''}>→ السابق</button>
+          ${quiz.idx + 1 < total
+            ? `<button class="btn-primary" onclick="state.activeQuiz.idx++; render();">التالي ←</button>`
+            : `<button class="btn-success" onclick="state.activeQuiz.finished=true; render();">إنهاء وعرض النتيجة ✓</button>`
+          }
+        </div>
+      `;
+    }
+
+    function selectQuizAnswer(optionIdx) {
+      state.activeQuiz.answers[state.activeQuiz.idx] = optionIdx;
+      render();
     }
 
     function startFlashcards(cards) {

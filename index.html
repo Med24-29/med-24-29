@@ -119,6 +119,7 @@
       <div class="nav-actions">
         <button id="installBtn" class="btn-primary hidden" onclick="installPWA()">📲 تثبيت التطبيق</button>
         <button onclick="cycleTheme()" title="تغيير المظهر">🎨</button>
+        <a href="https://gemini.google.com/app" target="_blank" class="btn" title="Gemini" style="font-weight:800; padding:7px 14px;">G</a>
         <button id="leaderBtn" class="hidden" onclick="openLeaderPanel()">إضافة محتوى </button>
         <span id="userBadge" class="badge hidden"></span>
         <button id="authBtn" class="btn-primary" onclick="openAuthModal()">تسجيل الدخول</button>
@@ -1168,48 +1169,5 @@
       render();
     })();
   </script>
-   <a id="geminiFab" href="https://gemini.google.com/app" target="_blank" title="اسأل Gemini" style="position:fixed;bottom:20px;left:20px;width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#4285f4,#9b72cb);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,0.35);z-index:9999;display:flex;align-items:center;justify-content:center;text-decoration:none;touch-action:none;">
-  <svg width="28" height="28" viewBox="0 0 24 24" fill="white">
-    <path d="M12 2C12 7.52 16.48 12 22 12C16.48 12 12 16.48 12 22C12 16.48 7.52 12 2 12C7.52 12 12 7.52 12 2Z"/>
-  </svg>
-</a>
-
-<script>
-(function() {
-  const fab = document.getElementById('geminiFab');
-  let isDragging = false, moved = false, startX, startY, initLeft, initTop;
-
-  fab.addEventListener('pointerdown', (e) => {
-    isDragging = true;
-    moved = false;
-    const rect = fab.getBoundingClientRect();
-    initLeft = rect.left;
-    initTop = rect.top;
-    startX = e.clientX;
-    startY = e.clientY;
-    fab.setPointerCapture(e.pointerId);
-  });
-
-  fab.addEventListener('pointermove', (e) => {
-    if (!isDragging) return;
-    const dx = e.clientX - startX;
-    const dy = e.clientY - startY;
-    if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
-    fab.style.left = (initLeft + dx) + 'px';
-    fab.style.top = (initTop + dy) + 'px';
-    fab.style.bottom = 'auto';
-    fab.style.right = 'auto';
-  });
-
-  fab.addEventListener('pointerup', () => {
-    isDragging = false;
-  });
-
-  fab.addEventListener('click', (e) => {
-    if (moved) e.preventDefault(); // لو سحبها، متفتحش الرابط غصب عنه
-  });
-})();
-</script>
-
-  </body>
+</body>
 </html>

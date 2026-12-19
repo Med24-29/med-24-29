@@ -425,9 +425,7 @@
           <div class="space-between">
             <div>
               <h2 style="margin:0;">📝 Exam bank</h2>
-              <p class="muted" style="margin:4px 0 0;">كويزات تفاعلية وبنك أسئلة مستقل لكل المواد.</p>
             </div>
-            ${!state.user ? `<span class="badge badge-warn">🔒 سجّل دخولك للحل</span>` : ''}
           </div>
           ${(!state.examBank || state.examBank.length === 0) ? `
             <div class="card" style="margin-top:14px; text-align:center;">
@@ -442,7 +440,7 @@
                   <div class="card clickable" onclick="${!state.user ? 'requireLoginForQuiz()' : `openExamBankItem('${q.id}')`}">
                     <div class="space-between">
                       <span class="badge ${!state.user ? 'badge-warn' : (done ? 'badge-success' : '')}">
-                        ${!state.user ? '🔒 للطلاب المسجلين' : (done ? '✓ مكتمل' : '📝 كويز تفاعلي')}
+                        ${!state.user ? '🔒 سجّل دخولك للحل' : (done ? '✓ مكتمل' : '📝 كويز تفاعلي')}
                       </span>
                       <span class="muted">${subName}</span>
                     </div>
@@ -493,7 +491,7 @@
                 <div class="card clickable" onclick='${isLockedQuiz ? 'requireLoginForQuiz()' : `openLecture(${JSON.stringify(l).replace(/'/g, "&apos;")})`}'>
                   <div class="space-between">
                     <span class="badge ${isLockedQuiz ? 'badge-warn' : (done ? 'badge-success' : '')}">
-                      ${isLockedQuiz ? '🔒 للطلاب المسجلين' : (done ? '✓ مكتملة' : 'لم تكتمل')}
+                      ${isLockedQuiz ? '🔒 سجّل دخولك للحل' : (done ? '✓ مكتملة' : 'لم تكتمل')}
                     </span>
                   </div>
                   <h3 class="auto-dir" style="margin:10px 0 6px;">${l.title}</h3>

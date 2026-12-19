@@ -413,7 +413,7 @@
           </div>
           ${(!state.examBank || state.examBank.length === 0) ? `
             <div class="card" style="margin-top:14px; text-align:center;">
-              <p class="muted" style="margin:0;">${isLeader() ? 'أضف أول كويز من لوحة إضافة محتوى (النوع: امتحانات / Exam bank).' : 'سيتم إضافة الكويزات هنا قريباً.'}</p>
+              <p class="muted" style="margin:0;">${isLeader() ? 'أضف أول كويز من لوحة إضافة محتوى ← تبويب "+ سؤال MCQ".' : 'سيتم إضافة الكويزات هنا قريباً.'}</p>
             </div>
           ` : `
             <div class="grid">
@@ -865,16 +865,23 @@
         .eq('is_deleted', false)
         .order('created_at', { ascending: false });
 
-      if (!allLecs || allLecs.length === 0) {
-        document.getElementById('leaderBody').innerHTML = `<p class="muted">أضف محاضرة أو كويز واحد على الأقل الأول من تبويب "+ محاضرة".</p>`;
-        return;
-      }
-
       document.getElementById('leaderBody').innerHTML = `
-        <label>اختر المحاضرة أو الكويز (Exam bank)</label>
-        <select id="mcqLec">
-          ${allLecs.map(l => `<option value="${l.id}" ${state.currentLecture?.id === l.id ? 'selected' : ''}>${l.content_type === 'exam_bank' ? '📝 ' : ''}${l.title}</option>`).join('')}
+        <label>اسم الكويز / المحاضرة (اكتبه يدوي — هيظهر في Exam bank)</label>
+        <input id="mcqCustomTitle" placeholder="مثال: Toxicology Quiz 1 - Organophosphates" />
+
+        <label>المادة (للكويز المستقل)</label>
+        <select id="mcqSub">
+          ${state.subjects.map(s => `<option value="${s.id}" ${state.currentSubject?.id === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
         </select>
+
+        <label>أو اربطه بمحاضرة موجودة عالمنصة (اختياري)</label>
+        <select id="mcqLec">
+          <option value="">— بدون ربط (كويز مستقل في Exam bank) —</option>
+          ${(allLecs || []).map(l => `<option value="${l.id}" ${state.currentLecture?.id === l.id ? 'selected' : ''}>${l.content_type === 'exam_bank' ? '📝 ' : ''}${l.title}</option>`).join('')}
+        </select>
+
+        <hr style="border-color:var(--border); margin:12px 0;" />
+
         <label>السؤال (Question)</label>
         <textarea id="mcqQ" rows="2" placeholder="اكتب السؤال هنا..."></textarea>
         <label>الاختيار A (0)</label>
@@ -895,6 +902,7 @@
         <label>التوضيح / Explanation (اختياري)</label>
         <textarea id="mcqExpInput" rows="2" placeholder="ليه الإجابة دي صح؟"></textarea>
         <button class="btn-primary" onclick="addMcq()">إضافة السؤال</button>
+
         <hr style="border-color:var(--border); margin:16px 0;" />
         <label>أو استيراد كويز كامل دفعة واحدة (JSON)</label>
         <textarea id="mcqJsonInput" rows="5" placeholder='[{"question_text":"...","options":["A","B","C","D"],"correct_option_index":0,"explanation":"..."}]'></textarea>
@@ -902,8 +910,39 @@
       `;
     }
 
+    async function getOrCreateQuizLectureId() {
+      const selectedId = document.getElementById('mcqLec').value;
+      if (selectedId) return selectedId;
+
+      const customTitle = document.getElementById('mcqCustomTitle').value.trim();
+      if (!customTitle) {
+        showToast('اكتب اسم الكويز يدوي أو اختار محاضرة من القائمة', true);
+        return null;
+      }
+
+      const subject_id = document.getElementById('mcqSub')?.value || state.subjects[0]?.id;
+      const { data: newQuiz, error } = await db
+        .from('lectures')
+        .insert({
+          subject_id,
+          content_type: 'exam_bank',
+          title: customTitle,
+          created_by: state.user.id,
+          uploaded_by: state.profile?.full_name || state.user.email.split('@')[0]
+        })
+        .select('id')
+        .single();
+
+      if (error) {
+        showToast(error.message, true);
+        return null;
+      }
+
+      await loadExamBank();
+      return newQuiz.id;
+    }
+
     async function addMcq() {
-      const lecture_id = document.getElementById('mcqLec').value;
       const question_text = document.getElementById('mcqQ').value.trim();
       const options = [
         document.getElementById('mcqOpt0').value.trim(),
@@ -915,6 +954,9 @@
       const explanation = document.getElementById('mcqExpInput').value.trim() || null;
 
       if (!question_text || options.length < 2) return showToast('اكتب السؤال واختيارين على الأقل', true);
+
+      const lecture_id = await getOrCreateQuizLectureId();
+      if (!lecture_id) return;
 
       const { error } = await db.from('mcqs').insert({
         lecture_id,
@@ -932,11 +974,10 @@
       document.getElementById('mcqOpt2').value = '';
       document.getElementById('mcqOpt3').value = '';
       document.getElementById('mcqExpInput').value = '';
-      if (state.currentLecture?.id === lecture_id) render();
+      if (state.currentLecture?.id === lecture_id || !state.currentSubject) render();
     }
 
     async function importMcqsJson() {
-      const lecture_id = document.getElementById('mcqLec').value;
       const raw = document.getElementById('mcqJsonInput').value.trim();
       if (!raw) return showToast('الصق كود الـ JSON الأول', true);
 
@@ -948,22 +989,27 @@
         return showToast('صيغة JSON غير صحيحة: ' + e.message, true);
       }
 
-      const rows = parsed.map(q => ({
+      const valid = parsed.filter(q => q.question_text && Array.isArray(q.options) && q.options.length >= 2);
+      if (valid.length === 0) return showToast('مفيش أسئلة صالحة في الكود', true);
+
+      const lecture_id = await getOrCreateQuizLectureId();
+      if (!lecture_id) return;
+
+      const rows = valid.map(q => ({
         lecture_id,
         question_text: q.question_text,
         options: q.options,
         correct_option_index: Number(q.correct_option_index),
         explanation: q.explanation || null
-      })).filter(r => r.question_text && Array.isArray(r.options) && r.options.length >= 2);
-
-      if (rows.length === 0) return showToast('مفيش أسئلة صالحة في الكود', true);
+      }));
 
       const { error } = await db.from('mcqs').insert(rows);
       if (error) return showToast(error.message, true);
 
       showToast(`تم استيراد ${rows.length} سؤال بنجاح! 🎉`);
       document.getElementById('mcqJsonInput').value = '';
-      if (state.currentLecture?.id === lecture_id) render();
+      document.getElementById('mcqCustomTitle').value = '';
+      render();
     }
 
     // =========================================================================

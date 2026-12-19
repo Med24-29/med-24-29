@@ -163,6 +163,7 @@
       user: null,
       profile: null,
       subjects: [],
+      examBank: [],
       showArchive: false,
       currentSubject: null,
       currentType: 'lecture',
@@ -251,7 +252,7 @@
     function openAuthModal() {
       openModal(`
         <h3>تسجيل الدخول / حساب جديد</h3>
-        <p class="muted">تقدر تتصفح وتذاكر كضيف، وسجل حساب بس عشان تكتب كومنت أو تحفظ تقدمك.</p>
+        <p class="muted">تقدر تتصفح وتذاكر كضيف، وسجل حساب بس عشان تكتب كومنت أو تفتح الكويزات وتحفظ تقدمك.</p>
         <label>الاسم الكامل (للحساب الجديد فقط)</label>
         <input id="authName" placeholder=" اكتب اسمك 🙂 " />
         <label>البريد الإلكتروني</label>
@@ -324,6 +325,16 @@
       }
     }
 
+    async function loadExamBank() {
+      const { data } = await db
+        .from('lectures')
+        .select('*')
+        .eq('content_type', 'exam_bank')
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false });
+      state.examBank = data || [];
+    }
+
     // =========================================================================
     // 5. التنقل والواجهات الرئيسية
     // =========================================================================
@@ -369,7 +380,7 @@
         ${filtered.length === 0 ? `
           <div class="card" style="margin-top:18px; text-align:center;">
             <h3>لا توجد مواد مضافة هنا بعد</h3>
-            <p class="muted">${isLeader() ? 'اضغط على "لوحة الليدر" لإضافة أول مادة.' : 'الليدرز هيضيفوا المواد هنا قريباً.'}</p>
+            <p class="muted">${isLeader() ? 'اضغط على "إضافة محتوى" لإضافة أول مادة.' : 'الليدرز هيضيفوا المواد هنا قريباً.'}</p>
           </div>
         ` : `
           <div class="grid">
@@ -391,6 +402,45 @@
             `).join('')}
           </div>
         `}
+
+        <div style="margin-top:32px; padding-top:20px; border-top:1px solid var(--border);">
+          <div class="space-between">
+            <div>
+              <h2 style="margin:0;">📝 Exam bank</h2>
+              <p class="muted" style="margin:4px 0 0;">كويزات تفاعلية وبنك أسئلة مستقل لكل المواد.</p>
+            </div>
+            ${!state.user ? `<span class="badge badge-warn">🔒 سجّل دخولك للحل</span>` : ''}
+          </div>
+          ${(!state.examBank || state.examBank.length === 0) ? `
+            <div class="card" style="margin-top:14px; text-align:center;">
+              <p class="muted" style="margin:0;">${isLeader() ? 'أضف أول كويز من لوحة إضافة محتوى (النوع: امتحانات / Exam bank).' : 'سيتم إضافة الكويزات هنا قريباً.'}</p>
+            </div>
+          ` : `
+            <div class="grid">
+              ${state.examBank.map(q => {
+                const subName = state.subjects.find(s => s.id === q.subject_id)?.name || '';
+                const done = state.completedSet.has(q.id);
+                return `
+                  <div class="card clickable" onclick='${!state.user ? 'requireLoginForQuiz()' : `openExamBankItem('${q.id}')`}'>
+                    <div class="space-between">
+                      <span class="badge ${!state.user ? 'badge-warn' : (done ? 'badge-success' : '')}">
+                        ${!state.user ? '🔒 للطلاب المسجلين' : (done ? '✓ مكتمل' : '📝 كويز تفاعلي')}
+                      </span>
+                      <span class="muted">${subName}</span>
+                    </div>
+                    <h3 class="auto-dir" style="margin:12px 0 4px;">${q.title}</h3>
+                    ${q.uploaded_by ? `<div style="margin-top:6px;"><span class="badge badge-warn">Uploaded by: ${q.uploaded_by}</span></div>` : ''}
+                    ${isLeader() ? `
+                      <div class="leader-actions" onclick="event.stopPropagation()">
+                        <button class="btn-sm btn-danger" onclick="deleteLecture('${q.id}', '${q.title.replace(/'/g, '')}')">🗑️ حذف</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
       `;
     }
 
@@ -420,13 +470,16 @@
           <div class="grid">
             ${list.map(l => {
               const done = state.completedSet.has(l.id);
+              const isLockedQuiz = l.content_type === 'exam_bank' && !state.user;
               return `
-                <div class="card clickable" onclick='openLecture(${JSON.stringify(l).replace(/'/g, "&apos;")})'>
+                <div class="card clickable" onclick='${isLockedQuiz ? 'requireLoginForQuiz()' : `openLecture(${JSON.stringify(l).replace(/'/g, "&apos;")})`}'>
                   <div class="space-between">
-                    <span class="badge ${done ? 'badge-success' : ''}">${done ? '✓ مكتملة' : 'لم تكتمل'}</span>
+                    <span class="badge ${isLockedQuiz ? 'badge-warn' : (done ? 'badge-success' : '')}">
+                      ${isLockedQuiz ? '🔒 للطلاب المسجلين' : (done ? '✓ مكتملة' : 'لم تكتمل')}
+                    </span>
                   </div>
                   <h3 class="auto-dir" style="margin:10px 0 6px;">${l.title}</h3>
-                  <div class="muted">${l.pdf_url ? '📄 PDF ' : ''}${l.video_url ? '🎥 فيديو' : ''}</div>
+                  <div class="muted">${l.pdf_url ? '📄 PDF ' : ''}${l.video_url ? '🎥 فيديو' : ''}${l.content_type === 'exam_bank' && !l.pdf_url && !l.video_url ? '📝 كويز تفاعلي' : ''}</div>
                   ${l.uploaded_by ? `<div style="margin-top:6px;"><span class="badge badge-warn">Uploaded by: ${l.uploaded_by}</span></div>` : ''}
                   ${isLeader() ? `
                     <div class="leader-actions" onclick="event.stopPropagation()">
@@ -468,7 +521,7 @@
             ` : ''}
             ${l.backup_url ? `<a class="btn" href="${l.backup_url}" target="_blank">🔗 رابط بديل</a>` : ''}
             ${l.video_url ? `<a class="btn" href="${l.video_url}" target="_blank">🎥 مشاهدة الفيديو</a>` : ''}
-            ${(mcqs?.length || 0) > 0 ? `<button class="btn-success" onclick='startQuiz(${JSON.stringify(mcqs).replace(/'/g, "&apos;")})'>📝 كويز (${mcqs.length})</button>` : ''}
+            ${(mcqs?.length || 0) > 0 ? `<button class="btn-success" onclick='${state.user ? `startQuiz(${JSON.stringify(mcqs).replace(/'/g, "&apos;")})` : `requireLoginForQuiz()`}'>${state.user ? '📝' : '🔒'} كويز (${mcqs.length})</button>` : ''}
             ${(cards?.length || 0) > 0 ? `<button onclick='startFlashcards(${JSON.stringify(cards).replace(/'/g, "&apos;")})'>🗂️ كروت مراجعة (${cards.length})</button>` : ''}
           </div>
         </div>
@@ -524,6 +577,18 @@
     // =========================================================================
     // 6. الكويزات (MCQs) وكروت المراجعة (Flashcards)
     // =========================================================================
+    function requireLoginForQuiz() {
+      showToast('سجّل دخولك الأول عشان تفتح الـ Exam bank وتبدأ الحل 🔒', true);
+      openAuthModal();
+    }
+
+    async function openExamBankItem(lecId) {
+      if (!state.user) return requireLoginForQuiz();
+      const { data: mcqs } = await db.from('mcqs').select('*').eq('lecture_id', lecId).eq('is_deleted', false);
+      if (!mcqs || mcqs.length === 0) return showToast('مفيش أسئلة مضافة في الكويز ده لسه', true);
+      startQuiz(mcqs);
+    }
+
     function startQuiz(questions) {
       let idx = 0, score = 0;
       const showQ = () => {
@@ -594,7 +659,7 @@
     }
 
     // =========================================================================
-    // 7. لوحة تحكم الليدر (إضافة + تعديل + حذف + رفع PDF)
+    // 7. لوحة تحكم الليدر (إضافة + تعديل + حذف + رفع PDF + MCQs)
     // =========================================================================
     function openLeaderPanel() {
       openModal(`
@@ -605,6 +670,7 @@
         <div class="tabs" id="leaderTabs">
           <button class="tab active" data-ltab="sub" onclick="switchLeaderTab('sub')">+ مادة</button>
           <button class="tab" data-ltab="lec" onclick="switchLeaderTab('lec')">+ محاضرة</button>
+          <button class="tab" data-ltab="mcq" onclick="switchLeaderTab('mcq')">+ سؤال MCQ</button>
           ${isSuperAdmin() ? `<button class="tab" data-ltab="leaders" onclick="switchLeaderTab('leaders')">👥 الليدرز</button>` : ''}
         </div>
         <div id="leaderBody"></div>
@@ -618,6 +684,7 @@
       });
       if (tab === 'sub') renderLeaderSubjectForm();
       else if (tab === 'lec') renderLeaderLectureForm();
+      else if (tab === 'mcq') renderLeaderMcqForm();
       else if (tab === 'leaders' && isSuperAdmin()) renderSuperAdminLeaders();
     }
 
@@ -693,10 +760,11 @@
     }
 
     async function deleteLecture(id, title, goBack = false) {
-      if (!confirm(`هل أنت متأكد من حذف محاضرة "${title}"؟`)) return;
+      if (!confirm(`هل أنت متأكد من حذف "${title}"؟`)) return;
       const { error } = await db.from('lectures').update({ is_deleted: true }).eq('id', id);
       if (error) return showToast(error.message, true);
-      showToast('تم حذف المحاضرة');
+      showToast('تم الحذف بنجاح');
+      await loadExamBank();
       if (goBack) state.currentLecture = null;
       if (state.currentSubject) openSubject(state.currentSubject);
       else render();
@@ -716,9 +784,9 @@
           <option value="files">ملفات</option>
           <option value="practical">عملي / سكشن</option>
           <option value="revision">مراجعة</option>
-          <option value="exam_bank">امتحانات</option>
+          <option value="exam_bank">امتحانات / Exam bank</option>
         </select>
-        <label>عنوان المحاضرة</label>
+        <label>عنوان المحاضرة أو الكويز</label>
         <input id="lecTitle" placeholder="مثال: Organophosphates Poisoning" />
         <label>ارفع ملف PDF من جهازك (اختياري)</label>
         <input type="file" id="lecFile" accept=".pdf" />
@@ -783,9 +851,119 @@
         return showToast(error.message, true);
       }
 
-      showToast('تم إضافة المحاضرة بنجاح! 🎉');
+      showToast('تم إضافة المحتوى بنجاح! 🎉');
+      await loadExamBank();
       closeModal();
       if (state.currentSubject) openSubject(state.currentSubject);
+      else render();
+    }
+
+    async function renderLeaderMcqForm() {
+      const { data: allLecs } = await db
+        .from('lectures')
+        .select('id, title, subject_id, content_type')
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false });
+
+      if (!allLecs || allLecs.length === 0) {
+        document.getElementById('leaderBody').innerHTML = `<p class="muted">أضف محاضرة أو كويز واحد على الأقل الأول من تبويب "+ محاضرة".</p>`;
+        return;
+      }
+
+      document.getElementById('leaderBody').innerHTML = `
+        <label>اختر المحاضرة أو الكويز (Exam bank)</label>
+        <select id="mcqLec">
+          ${allLecs.map(l => `<option value="${l.id}" ${state.currentLecture?.id === l.id ? 'selected' : ''}>${l.content_type === 'exam_bank' ? '📝 ' : ''}${l.title}</option>`).join('')}
+        </select>
+        <label>السؤال (Question)</label>
+        <textarea id="mcqQ" rows="2" placeholder="اكتب السؤال هنا..."></textarea>
+        <label>الاختيار A (0)</label>
+        <input id="mcqOpt0" placeholder="Option A" />
+        <label>الاختيار B (1)</label>
+        <input id="mcqOpt1" placeholder="Option B" />
+        <label>الاختيار C (2)</label>
+        <input id="mcqOpt2" placeholder="Option C" />
+        <label>الاختيار D (3)</label>
+        <input id="mcqOpt3" placeholder="Option D" />
+        <label>الإجابة الصحيحة</label>
+        <select id="mcqCorrect">
+          <option value="0">A</option>
+          <option value="1">B</option>
+          <option value="2">C</option>
+          <option value="3">D</option>
+        </select>
+        <label>التوضيح / Explanation (اختياري)</label>
+        <textarea id="mcqExpInput" rows="2" placeholder="ليه الإجابة دي صح؟"></textarea>
+        <button class="btn-primary" onclick="addMcq()">إضافة السؤال</button>
+        <hr style="border-color:var(--border); margin:16px 0;" />
+        <label>أو استيراد كويز كامل دفعة واحدة (JSON)</label>
+        <textarea id="mcqJsonInput" rows="5" placeholder='[{"question_text":"...","options":["A","B","C","D"],"correct_option_index":0,"explanation":"..."}]'></textarea>
+        <button class="btn-success" onclick="importMcqsJson()">📥 استيراد الأسئلة دفعة واحدة</button>
+      `;
+    }
+
+    async function addMcq() {
+      const lecture_id = document.getElementById('mcqLec').value;
+      const question_text = document.getElementById('mcqQ').value.trim();
+      const options = [
+        document.getElementById('mcqOpt0').value.trim(),
+        document.getElementById('mcqOpt1').value.trim(),
+        document.getElementById('mcqOpt2').value.trim(),
+        document.getElementById('mcqOpt3').value.trim()
+      ].filter(Boolean);
+      const correct_option_index = Number(document.getElementById('mcqCorrect').value);
+      const explanation = document.getElementById('mcqExpInput').value.trim() || null;
+
+      if (!question_text || options.length < 2) return showToast('اكتب السؤال واختيارين على الأقل', true);
+
+      const { error } = await db.from('mcqs').insert({
+        lecture_id,
+        question_text,
+        options,
+        correct_option_index,
+        explanation
+      });
+
+      if (error) return showToast(error.message, true);
+      showToast('تم إضافة السؤال بنجاح! 🎉');
+      document.getElementById('mcqQ').value = '';
+      document.getElementById('mcqOpt0').value = '';
+      document.getElementById('mcqOpt1').value = '';
+      document.getElementById('mcqOpt2').value = '';
+      document.getElementById('mcqOpt3').value = '';
+      document.getElementById('mcqExpInput').value = '';
+      if (state.currentLecture?.id === lecture_id) render();
+    }
+
+    async function importMcqsJson() {
+      const lecture_id = document.getElementById('mcqLec').value;
+      const raw = document.getElementById('mcqJsonInput').value.trim();
+      if (!raw) return showToast('الصق كود الـ JSON الأول', true);
+
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) throw new Error('لازم يكون Array []');
+      } catch (e) {
+        return showToast('صيغة JSON غير صحيحة: ' + e.message, true);
+      }
+
+      const rows = parsed.map(q => ({
+        lecture_id,
+        question_text: q.question_text,
+        options: q.options,
+        correct_option_index: Number(q.correct_option_index),
+        explanation: q.explanation || null
+      })).filter(r => r.question_text && Array.isArray(r.options) && r.options.length >= 2);
+
+      if (rows.length === 0) return showToast('مفيش أسئلة صالحة في الكود', true);
+
+      const { error } = await db.from('mcqs').insert(rows);
+      if (error) return showToast(error.message, true);
+
+      showToast(`تم استيراد ${rows.length} سؤال بنجاح! 🎉`);
+      document.getElementById('mcqJsonInput').value = '';
+      if (state.currentLecture?.id === lecture_id) render();
     }
 
     // =========================================================================
@@ -867,6 +1045,7 @@
     (async () => {
       await initAuth();
       await loadSubjects();
+      await loadExamBank();
       render();
     })();
   </script>

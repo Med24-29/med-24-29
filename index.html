@@ -66,6 +66,7 @@
     }
     .badge-warn { background: rgba(245,158,11,0.15); color: var(--warn); }
     .badge-success { background: rgba(34,197,94,0.15); color: var(--success); }
+    .badge-danger { background: rgba(239,68,68,0.15); color: var(--danger); }
     .muted { color: var(--muted); font-size: 0.85rem; }
     .hidden { display: none !important; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -110,6 +111,10 @@
       margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
       display: flex; gap: 6px; justify-content: flex-end;
     }
+    .admin-item {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 14px; margin-bottom: 10px;
+    }
   </style>
 </head>
 <body>
@@ -120,6 +125,7 @@
         <button id="installBtn" class="btn-primary hidden" onclick="installPWA()">📲 تثبيت التطبيق</button>
         <button onclick="cycleTheme()" title="تغيير المظهر">🎨</button>
         <a href="https://gemini.google.com/app" target="_blank" class="btn" title="Gemini">Gemini</a>
+        <button id="adminBtn" class="btn-primary hidden" onclick="openAdminPanel()">⚙️ إدارة المنصة</button>
         <button id="leaderBtn" class="hidden" onclick="openLeaderPanel()">إضافة محتوى </button>
         <span id="userBadge" class="badge hidden"></span>
         <button id="authBtn" class="btn-primary" onclick="openAuthModal()">تسجيل الدخول</button>
@@ -183,6 +189,10 @@
       lectures: [],
       currentLecture: null,
       activeQuiz: null,
+      showAdmin: false,
+      adminTab: 'subjects',
+      adminMcqFilter: '',
+      adminSearch: '',
       completedSet: new Set(JSON.parse(localStorage.getItem('med_completed_lectures') || '[]')),
       theme: localStorage.getItem('med_theme') || 'dark'
     };
@@ -194,6 +204,10 @@
     window.addEventListener('online', () => document.getElementById('offlineBadge').classList.add('hidden'));
     window.addEventListener('offline', () => document.getElementById('offlineBadge').classList.remove('hidden'));
     if (!navigator.onLine) document.getElementById('offlineBadge').classList.remove('hidden');
+
+    function esc(str) {
+      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
 
     function showToast(msg, isError = false) {
       const el = document.getElementById('toast');
@@ -248,6 +262,7 @@
       const logoutBtn = document.getElementById('logoutBtn');
       const userBadge = document.getElementById('userBadge');
       const leaderBtn = document.getElementById('leaderBtn');
+      const adminBtn = document.getElementById('adminBtn');
       if (state.user) {
         authBtn.classList.add('hidden');
         logoutBtn.classList.remove('hidden');
@@ -255,11 +270,14 @@
         userBadge.textContent = state.profile?.full_name || state.user.email.split('@')[0];
         if (isLeader()) leaderBtn.classList.remove('hidden');
         else leaderBtn.classList.add('hidden');
+        if (isSuperAdmin()) adminBtn.classList.remove('hidden');
+        else adminBtn.classList.add('hidden');
       } else {
         authBtn.classList.remove('hidden');
         logoutBtn.classList.add('hidden');
         userBadge.classList.add('hidden');
         leaderBtn.classList.add('hidden');
+        adminBtn.classList.add('hidden');
       }
     }
 
@@ -308,6 +326,7 @@
       await db.auth.signOut();
       state.user = null;
       state.profile = null;
+      state.showAdmin = false;
       updateAuthUI();
       showToast('تم تسجيل الخروج');
       render();
@@ -353,6 +372,7 @@
     // 5. التنقل والواجهات الرئيسية
     // =========================================================================
     function goHome() {
+      state.showAdmin = false;
       state.currentSubject = null;
       state.currentLecture = null;
       state.activeQuiz = null;
@@ -360,6 +380,7 @@
     }
 
     async function openSubject(subject) {
+      state.showAdmin = false;
       state.currentSubject = subject;
       state.currentLecture = null;
       state.activeQuiz = null;
@@ -369,6 +390,7 @@
     }
 
     async function openLecture(lec) {
+      state.showAdmin = false;
       state.currentLecture = lec;
       state.activeQuiz = null;
       render();
@@ -376,6 +398,7 @@
 
     function render() {
       const app = document.getElementById('app');
+      if (state.showAdmin && isSuperAdmin()) return renderAdminPanel(app);
       if (state.activeQuiz) return renderQuizView(app);
       if (state.currentLecture) return renderLectureView(app);
       if (state.currentSubject) return renderSubjectView(app);
@@ -793,11 +816,11 @@
         </div>
         <div style="margin-top:14px;">
           <label>اسم المادة</label>
-          <input id="editSubName" value="${s.name}" />
+          <input id="editSubName" value="${esc(s.name)}" />
           <label>كود المادة</label>
-          <input id="editSubCode" value="${s.code}" />
+          <input id="editSubCode" value="${esc(s.code)}" />
           <label>الترم</label>
-          <input id="editSubTerm" value="${s.term_label || ''}" />
+          <input id="editSubTerm" value="${esc(s.term_label || '')}" />
           <label>الحالة</label>
           <select id="editSubActive">
             <option value="true" ${s.is_active ? 'selected' : ''}>نشطة (الترم الحالي)</option>
@@ -1105,7 +1128,7 @@
           ${users.map(u => `
             <div class="space-between" style="background:var(--bg); padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
               <div>
-                <strong>${u.full_name || 'بدون اسم'}</strong>
+                <strong>${esc(u.full_name || 'بدون اسم')}</strong>
                 <span class="badge ${u.role === 'leader' ? 'badge-success' : ''}" style="margin-right:6px;">
                   ${u.is_super_admin ? 'سوبر ليدر' : u.role === 'leader' ? 'ليدر' : 'طالب'}
                 </span>
@@ -1127,7 +1150,444 @@
       const { error } = await db.from('profiles').update({ role: newRole }).eq('id', userId);
       if (error) return showToast(error.message, true);
       showToast(newRole === 'leader' ? 'تم تعيينه كليدر بنجاح!' : 'تم إزالة صلاحية الليدر');
-      renderSuperAdminLeaders();
+      if (state.showAdmin) renderAdminTabContent();
+      else renderSuperAdminLeaders();
+    }
+
+    // =========================================================================
+    // 9. لوحة الإدارة الشاملة (Super Admin Console — بديل Supabase الكامل)
+    // =========================================================================
+    function openAdminPanel() {
+      if (!isSuperAdmin()) return showToast('غير مصرح لك بالدخول هنا', true);
+      state.showAdmin = true;
+      state.currentSubject = null;
+      state.currentLecture = null;
+      state.activeQuiz = null;
+      render();
+    }
+
+    function switchAdminTab(tab) {
+      state.adminTab = tab;
+      state.adminSearch = '';
+      render();
+    }
+
+    function renderAdminPanel(app) {
+      const tabs = [
+        { id: 'subjects', label: '📚 المواد' },
+        { id: 'lectures', label: '📖 المحاضرات والكويزات' },
+        { id: 'mcqs', label: '❓ الأسئلة (MCQs)' },
+        { id: 'flashcards', label: '🗂️ الفلاش كاردز' },
+        { id: 'profiles', label: '👥 المستخدمين والليدرز' },
+        { id: 'comments', label: '💬 الكومنتات' },
+        { id: 'meta', label: '⚙️ الإعدادات والكاش' }
+      ];
+
+      app.innerHTML = `
+        <div class="space-between" style="margin-top:10px;">
+          <div>
+            <h2 style="margin:0;">⚙️ لوحة إدارة المنصة الكاملة</h2>
+            <p class="muted" style="margin:4px 0 0;">تحكم شامل في كل جداول Supabase من غير ما تخرج من المنصة — تظهر لك أنت فقط.</p>
+          </div>
+          <button onclick="goHome()">→ رجوع للمنصة</button>
+        </div>
+
+        <div class="tabs">
+          ${tabs.map(t => `
+            <button class="tab ${state.adminTab === t.id ? 'active' : ''}" onclick="switchAdminTab('${t.id}')">${t.label}</button>
+          `).join('')}
+        </div>
+
+        <div id="adminBody">
+          <div class="card"><p class="muted" style="margin:0;">جاري التحميل...</p></div>
+        </div>
+      `;
+
+      renderAdminTabContent();
+    }
+
+    async function renderAdminTabContent() {
+      const body = document.getElementById('adminBody');
+      if (!body) return;
+
+      if (state.adminTab === 'subjects') await renderAdminSubjects(body);
+      else if (state.adminTab === 'lectures') await renderAdminLectures(body);
+      else if (state.adminTab === 'mcqs') await renderAdminMcqs(body);
+      else if (state.adminTab === 'flashcards') await renderAdminFlashcards(body);
+      else if (state.adminTab === 'profiles') await renderAdminProfiles(body);
+      else if (state.adminTab === 'comments') await renderAdminComments(body);
+      else if (state.adminTab === 'meta') await renderAdminMeta(body);
+    }
+
+    // --- 9.1 المواد ---
+    async function renderAdminSubjects(body) {
+      const { data: items, error } = await db.from('subjects').select('*').order('order_index', { ascending: true });
+      if (error) { body.innerHTML = `<div class="card"><p style="color:var(--danger)">${esc(error.message)}</p></div>`; return; }
+
+      body.innerHTML = `
+        <div class="space-between" style="margin-bottom:12px;">
+          <span class="badge">إجمالي المواد: ${items.length}</span>
+          <button class="btn-primary btn-sm" onclick="openLeaderPanel(); switchLeaderTab('sub');">+ إضافة مادة جديدة</button>
+        </div>
+        ${items.map(s => `
+          <div class="admin-item space-between">
+            <div>
+              <strong class="auto-dir">${esc(s.name)}</strong>
+              <span class="badge" style="margin-right:6px;">${esc(s.code)}</span>
+              <span class="badge ${s.is_deleted ? 'badge-danger' : (s.is_active ? 'badge-success' : 'badge-warn')}" style="margin-right:6px;">
+                ${s.is_deleted ? 'محذوفة' : (s.is_active ? 'نشطة' : 'مؤرشفة')}
+              </span>
+              <div class="muted" style="margin-top:4px;">${esc(s.term_label || 'بدون ترم')}</div>
+            </div>
+            <div class="row">
+              <button class="btn-sm" onclick='openEditSubjectModal(${JSON.stringify(s).replace(/'/g, "&apos;")})'>✏️ تعديل</button>
+              <button class="btn-sm ${s.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="adminToggleSubjectDelete('${s.id}', ${!s.is_deleted})">
+                ${s.is_deleted ? '♻️ استعادة' : '🗑️ حذف'}
+              </button>
+            </div>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    async function adminToggleSubjectDelete(id, is_deleted) {
+      const { error } = await db.from('subjects').update({ is_deleted }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast(is_deleted ? 'تم إخفاء المادة' : 'تم استعادة المادة');
+      await loadSubjects(true);
+      renderAdminTabContent();
+    }
+
+    // --- 9.2 المحاضرات والكويزات ---
+    async function renderAdminLectures(body) {
+      const { data: items, error } = await db.from('lectures').select('*').order('created_at', { ascending: false });
+      if (error) { body.innerHTML = `<div class="card"><p style="color:var(--danger)">${esc(error.message)}</p></div>`; return; }
+
+      body.innerHTML = `
+        <div class="space-between" style="margin-bottom:12px;">
+          <span class="badge">إجمالي المحتوى: ${items.length}</span>
+          <button class="btn-primary btn-sm" onclick="openLeaderPanel(); switchLeaderTab('lec');">+ إضافة محاضرة/كويز</button>
+        </div>
+        ${items.map(l => {
+          const subName = state.subjects.find(s => s.id === l.subject_id)?.name || '—';
+          return `
+            <div class="admin-item space-between">
+              <div>
+                <strong class="auto-dir">${esc(l.title)}</strong>
+                <span class="badge" style="margin-right:6px;">${esc(l.content_type)}</span>
+                <span class="badge ${l.is_deleted ? 'badge-danger' : 'badge-success'}" style="margin-right:6px;">${l.is_deleted ? 'محذوفة' : 'ظاهرة'}</span>
+                <div class="muted" style="margin-top:4px;">المادة: ${esc(subName)} ${l.uploaded_by ? '· بواسطة: ' + esc(l.uploaded_by) : ''}</div>
+              </div>
+              <div class="row">
+                <button class="btn-sm" onclick='openAdminEditLectureModal(${JSON.stringify(l).replace(/'/g, "&apos;")})'>✏️ تعديل</button>
+                <button class="btn-sm ${l.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="adminToggleLectureDelete('${l.id}', ${!l.is_deleted})">
+                  ${l.is_deleted ? '♻️ استعادة' : '🗑️ حذف'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+    }
+
+    function openAdminEditLectureModal(l) {
+      openModal(`
+        <div class="space-between">
+          <h3 style="margin:0;">✏️ تعديل المحاضرة / الكويز</h3>
+          <button onclick="closeModal()">إغلاق</button>
+        </div>
+        <div style="margin-top:12px;">
+          <label>المادة</label>
+          <select id="admLecSub">
+            ${state.subjects.map(s => `<option value="${s.id}" ${l.subject_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+          </select>
+          <label>النوع</label>
+          <select id="admLecType">
+            <option value="lecture" ${l.content_type === 'lecture' ? 'selected' : ''}>lecture (نظري)</option>
+            <option value="files" ${l.content_type === 'files' ? 'selected' : ''}>files (ملفات)</option>
+            <option value="practical" ${l.content_type === 'practical' ? 'selected' : ''}>practical (عملي)</option>
+            <option value="revision" ${l.content_type === 'revision' ? 'selected' : ''}>revision (مراجعة)</option>
+            <option value="exam_bank" ${l.content_type === 'exam_bank' ? 'selected' : ''}>exam_bank (امتحانات)</option>
+          </select>
+          <label>العنوان</label>
+          <input id="admLecTitle" value="${esc(l.title)}" />
+          <label>رابط PDF</label>
+          <input id="admLecPdf" value="${esc(l.pdf_url || '')}" />
+          <label>رابط بديل</label>
+          <input id="admLecBackup" value="${esc(l.backup_url || '')}" />
+          <label>رابط الفيديو</label>
+          <input id="admLecVideo" value="${esc(l.video_url || '')}" />
+          <label>اسم الرافع (Uploaded by)</label>
+          <input id="admLecBy" value="${esc(l.uploaded_by || '')}" />
+          <label>ملخص سريع</label>
+          <textarea id="admLecNote" rows="3">${esc(l.summary_note || '')}</textarea>
+          <button class="btn-primary" onclick="saveAdminEditLecture('${l.id}')">حفظ التعديلات</button>
+        </div>
+      `);
+    }
+
+    async function saveAdminEditLecture(id) {
+      const payload = {
+        subject_id: document.getElementById('admLecSub').value,
+        content_type: document.getElementById('admLecType').value,
+        title: document.getElementById('admLecTitle').value.trim(),
+        pdf_url: document.getElementById('admLecPdf').value.trim() || null,
+        backup_url: document.getElementById('admLecBackup').value.trim() || null,
+        video_url: document.getElementById('admLecVideo').value.trim() || null,
+        uploaded_by: document.getElementById('admLecBy').value.trim() || null,
+        summary_note: document.getElementById('admLecNote').value.trim() || null
+      };
+      if (!payload.title) return showToast('العنوان مطلوب', true);
+      const { error } = await db.from('lectures').update(payload).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast('تم حفظ التعديلات ✅');
+      await loadExamBank();
+      closeModal();
+      renderAdminTabContent();
+    }
+
+    async function adminToggleLectureDelete(id, is_deleted) {
+      const { error } = await db.from('lectures').update({ is_deleted }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast(is_deleted ? 'تم حذف المحتوى' : 'تم استعادة المحتوى');
+      await loadExamBank();
+      renderAdminTabContent();
+    }
+
+    // --- 9.3 الأسئلة (MCQs) ---
+    async function renderAdminMcqs(body) {
+      const { data: lecs } = await db.from('lectures').select('id, title').order('created_at', { ascending: false });
+      let query = db.from('mcqs').select('*').order('created_at', { ascending: false }).limit(150);
+      if (state.adminMcqFilter) query = query.eq('lecture_id', state.adminMcqFilter);
+      const { data: mcqs, error } = await query;
+      if (error) { body.innerHTML = `<div class="card"><p style="color:var(--danger)">${esc(error.message)}</p></div>`; return; }
+
+      const lecMap = {};
+      (lecs || []).forEach(l => lecMap[l.id] = l.title);
+
+      body.innerHTML = `
+        <div class="row" style="margin-bottom:12px;">
+          <select style="flex:1; margin:0;" onchange="state.adminMcqFilter=this.value; renderAdminTabContent();">
+            <option value="">— كل المحاضرات والكويزات (آخر 150 سؤال) —</option>
+            ${(lecs || []).map(l => `<option value="${l.id}" ${state.adminMcqFilter === l.id ? 'selected' : ''}>${esc(l.title)}</option>`).join('')}
+          </select>
+          <button class="btn-primary btn-sm" onclick="openLeaderPanel(); switchLeaderTab('mcq');">+ إضافة سؤال</button>
+        </div>
+        ${(mcqs || []).map(q => `
+          <div class="admin-item">
+            <div class="space-between">
+              <span class="badge">${esc(lecMap[q.lecture_id] || 'كويز')}</span>
+              <span class="badge ${q.is_deleted ? 'badge-danger' : 'badge-success'}">${q.is_deleted ? 'محذوف' : 'ظاهر'}</span>
+            </div>
+            <p class="auto-dir" style="margin:8px 0 6px; font-weight:700;">${esc(q.question_text)}</p>
+            <div class="muted">الإجابة الصحيحة رقم: ${q.correct_option_index}</div>
+            <div class="row" style="margin-top:8px; justify-content:flex-end;">
+              <button class="btn-sm" onclick='openAdminEditMcqModal(${JSON.stringify(q).replace(/'/g, "&apos;")})'>✏️ تعديل السؤال</button>
+              <button class="btn-sm ${q.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="adminToggleMcqDelete('${q.id}', ${!q.is_deleted})">
+                ${q.is_deleted ? '♻️ استعادة' : '🗑️ حذف'}
+              </button>
+            </div>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    function openAdminEditMcqModal(q) {
+      const opts = Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]');
+      openModal(`
+        <div class="space-between">
+          <h3 style="margin:0;">✏️ تعديل السؤال</h3>
+          <button onclick="closeModal()">إغلاق</button>
+        </div>
+        <div style="margin-top:12px;">
+          <label>نص السؤال</label>
+          <textarea id="admMcqQ" rows="3">${esc(q.question_text)}</textarea>
+          <label>الاختيار 0 (A)</label>
+          <input id="admMcqOpt0" value="${esc(opts[0] || '')}" />
+          <label>الاختيار 1 (B)</label>
+          <input id="admMcqOpt1" value="${esc(opts[1] || '')}" />
+          <label>الاختيار 2 (C)</label>
+          <input id="admMcqOpt2" value="${esc(opts[2] || '')}" />
+          <label>الاختيار 3 (D)</label>
+          <input id="admMcqOpt3" value="${esc(opts[3] || '')}" />
+          <label>الإجابة الصحيحة</label>
+          <select id="admMcqCorrect">
+            <option value="0" ${q.correct_option_index === 0 ? 'selected' : ''}>A (0)</option>
+            <option value="1" ${q.correct_option_index === 1 ? 'selected' : ''}>B (1)</option>
+            <option value="2" ${q.correct_option_index === 2 ? 'selected' : ''}>C (2)</option>
+            <option value="3" ${q.correct_option_index === 3 ? 'selected' : ''}>D (3)</option>
+          </select>
+          <label>التوضيح (Explanation)</label>
+          <textarea id="admMcqExp" rows="2">${esc(q.explanation || '')}</textarea>
+          <button class="btn-primary" onclick="saveAdminEditMcq('${q.id}')">حفظ التعديل</button>
+        </div>
+      `);
+    }
+
+    async function saveAdminEditMcq(id) {
+      const options = [
+        document.getElementById('admMcqOpt0').value.trim(),
+        document.getElementById('admMcqOpt1').value.trim(),
+        document.getElementById('admMcqOpt2').value.trim(),
+        document.getElementById('admMcqOpt3').value.trim()
+      ].filter(Boolean);
+      const payload = {
+        question_text: document.getElementById('admMcqQ').value.trim(),
+        options,
+        correct_option_index: Number(document.getElementById('admMcqCorrect').value),
+        explanation: document.getElementById('admMcqExp').value.trim() || null
+      };
+      if (!payload.question_text || options.length < 2) return showToast('أدخل السؤال واختيارين على الأقل', true);
+      const { error } = await db.from('mcqs').update(payload).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast('تم تعديل السؤال بنجاح ✅');
+      closeModal();
+      renderAdminTabContent();
+    }
+
+    async function adminToggleMcqDelete(id, is_deleted) {
+      const { error } = await db.from('mcqs').update({ is_deleted }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast(is_deleted ? 'تم إخفاء السؤال' : 'تم استعادة السؤال');
+      renderAdminTabContent();
+    }
+
+    // --- 9.4 الفلاش كاردز ---
+    async function renderAdminFlashcards(body) {
+      const { data: lecs } = await db.from('lectures').select('id, title').eq('is_deleted', false).order('created_at', { ascending: false });
+      const { data: cards, error } = await db.from('flashcards').select('*').order('created_at', { ascending: false }).limit(100);
+      if (error) { body.innerHTML = `<div class="card"><p style="color:var(--danger)">${esc(error.message)}</p></div>`; return; }
+
+      body.innerHTML = `
+        <div class="card" style="margin-bottom:14px;">
+          <h4 style="margin-top:0;">+ إضافة فلاش كارد جديد</h4>
+          <label>المحاضرة</label>
+          <select id="admCardLec">
+            ${(lecs || []).map(l => `<option value="${l.id}">${esc(l.title)}</option>`).join('')}
+          </select>
+          <label>الوجه (Front)</label>
+          <input id="admCardFront" placeholder="السؤال أو المصطلح" />
+          <label>الظهر (Back)</label>
+          <textarea id="admCardBack" rows="2" placeholder="الإجابة أو الشرح"></textarea>
+          <button class="btn-primary" onclick="adminAddFlashcard()">إضافة الكارت</button>
+        </div>
+        ${(cards || []).map(c => `
+          <div class="admin-item space-between">
+            <div>
+              <strong class="auto-dir">${esc(c.front_text)}</strong>
+              <div class="muted auto-dir">${esc(c.back_text)}</div>
+            </div>
+            <button class="btn-sm ${c.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="adminToggleCardDelete('${c.id}', ${!c.is_deleted})">
+              ${c.is_deleted ? '♻️ استعادة' : '🗑️ حذف'}
+            </button>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    async function adminAddFlashcard() {
+      const lecture_id = document.getElementById('admCardLec').value;
+      const front_text = document.getElementById('admCardFront').value.trim();
+      const back_text = document.getElementById('admCardBack').value.trim();
+      if (!front_text || !back_text) return showToast('أدخل الوجه والظهر', true);
+      const { error } = await db.from('flashcards').insert({ lecture_id, front_text, back_text });
+      if (error) return showToast(error.message, true);
+      showToast('تم إضافة الكارت ✅');
+      renderAdminTabContent();
+    }
+
+    async function adminToggleCardDelete(id, is_deleted) {
+      const { error } = await db.from('flashcards').update({ is_deleted }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast(is_deleted ? 'تم حذف الكارت' : 'تم استعادة الكارت');
+      renderAdminTabContent();
+    }
+
+    // --- 9.5 المستخدمين والليدرز ---
+    async function renderAdminProfiles(body) {
+      const { data: users, error } = await db.from('profiles').select('*').order('full_name', { ascending: true });
+      if (error) { body.innerHTML = `<div class="card"><p style="color:var(--danger)">${esc(error.message)}</p></div>`; return; }
+
+      body.innerHTML = `
+        <p class="muted">إجمالي الحسابات المسجلة: <strong>${users.length}</strong></p>
+        ${users.map(u => `
+          <div class="admin-item space-between">
+            <div>
+              <strong>${esc(u.full_name || 'بدون اسم')}</strong>
+              <span class="badge ${u.is_super_admin ? 'badge-warn' : (u.role === 'leader' ? 'badge-success' : '')}" style="margin-right:6px;">
+                ${u.is_super_admin ? 'سوبر أدمن' : (u.role === 'leader' ? 'ليدر' : 'طالب')}
+              </span>
+              <div class="muted" style="font-size:0.75rem; margin-top:4px;">ID: ${esc(u.id)}</div>
+            </div>
+            ${!u.is_super_admin ? `
+              <button class="btn-sm ${u.role === 'leader' ? 'btn-danger' : 'btn-primary'}"
+                onclick="toggleLeaderRole('${u.id}', '${u.role === 'leader' ? 'student' : 'leader'}')">
+                ${u.role === 'leader' ? 'إزالة ليدر' : 'تعيين ليدر'}
+              </button>
+            ` : ''}
+          </div>
+        `).join('')}
+      `;
+    }
+
+    // --- 9.6 الكومنتات ---
+    async function renderAdminComments(body) {
+      const { data: comments, error } = await db.from('comments').select('*').order('created_at', { ascending: false }).limit(100);
+      if (error) { body.innerHTML = `<div class="card"><p style="color:var(--danger)">${esc(error.message)}</p></div>`; return; }
+
+      body.innerHTML = `
+        <p class="muted">آخر ${comments.length} تعليق على المنصة:</p>
+        ${comments.map(c => `
+          <div class="admin-item">
+            <div class="space-between">
+              <span class="badge ${c.is_pinned ? 'badge-warn' : ''}">${c.is_pinned ? '📌 مثبت' : (c.is_anonymous ? 'مجهول' : 'عادي')}</span>
+              <span class="muted" style="font-size:0.75rem;">${new Date(c.created_at).toLocaleDateString('ar-EG')}</span>
+            </div>
+            <p class="auto-dir" style="margin:8px 0;">${esc(c.content)}</p>
+            <div class="row" style="justify-content:flex-end;">
+              <button class="btn-sm" onclick="adminTogglePinComment('${c.id}', ${!c.is_pinned})">${c.is_pinned ? 'فك التثبيت' : '📌 تثبيت'}</button>
+              <button class="btn-sm btn-danger" onclick="adminDeleteComment('${c.id}')">🗑️ حذف</button>
+            </div>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    async function adminTogglePinComment(id, is_pinned) {
+      const { error } = await db.from('comments').update({ is_pinned }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast(is_pinned ? 'تم تثبيت التعليق' : 'تم فك التثبيت');
+      renderAdminTabContent();
+    }
+
+    async function adminDeleteComment(id) {
+      if (!confirm('متأكد من حذف التعليق نهائياً؟')) return;
+      const { error } = await db.from('comments').delete().eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast('تم حذف التعليق 🗑️');
+      renderAdminTabContent();
+    }
+
+    // --- 9.7 الإعدادات والكاش ---
+    async function renderAdminMeta(body) {
+      const { data: meta } = await db.from('app_meta').select('*').eq('key', 'data_version').single();
+      const ver = meta?.version_num || 1;
+      body.innerHTML = `
+        <div class="card">
+          <h3 style="margin-top:0;">🔄 تحديث الكاش عند الطلبة (data_version)</h3>
+          <p class="muted">النسخة الحالية في Supabase: <strong>${ver}</strong></p>
+          <p class="muted">لما ترفع أو تعدّل مواد كتير وعايز كل الطلبة تسحب النسخة الجديدة فوراً، اضغط الزرار ده:</p>
+          <button class="btn-primary" onclick="adminBumpVersion(${ver + 1})">رفع النسخة إلى ${ver + 1}</button>
+        </div>
+      `;
+    }
+
+    async function adminBumpVersion(newVer) {
+      const { error } = await db.from('app_meta').update({ version_num: newVer }).eq('key', 'data_version');
+      if (error) return showToast(error.message, true);
+      await loadSubjects(true);
+      showToast(`تم تحديث data_version إلى ${newVer} ✅`);
+      renderAdminTabContent();
     }
 
     async function downloadOrSharePdf(url, fileName) {

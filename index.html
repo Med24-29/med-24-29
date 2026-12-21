@@ -3,148 +3,865 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#f59e0b" />
-  <title>Med 24-29 |طب </title>
+  <meta name="theme-color" id="metaThemeColor" content="#0f172a" />
+  <meta name="description" content="منصة Med 24-29 لطلاب الطب — محاضرات، ملفات، كويزات تفاعلية، بنك غلطاتي، فلاش كاردز، ومتابعة الإنجاز اليومي في مكان واحد." />
+  <title>Med 24-29 | منصة طلاب الطب</title>
   <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1120'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-size='36'%3E%F0%9F%A9%BA%3C/text%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3209/3209074.png" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <style>
+    /* =========================================================================
+       Design System & Themes (Dark / Light / Warm)
+       ========================================================================= */
     :root {
-      --bg: #0f172a; --card: #1e293b; --card-hover: #26354d; --text: #f1f5f9;
-      --muted: #94a3b8; --primary: #38bdf8; --primary-dark: #0284c7;
-      --success: #22c55e; --danger: #ef4444; --warn: #f59e0b; --border: #334155;
+      --bg: #0b1120;
+      --bg-elev: #11192c;
+      --card: #151f33;
+      --card-hover: #1c2942;
+      --surface-inset: #0e1627;
+      --text: #f1f5f9;
+      --text-soft: #cbd5e1;
+      --muted: #8ea0b8;
+      --primary: #38bdf8;
+      --primary-hover: #0ea5e9;
+      --primary-soft: rgba(56, 189, 248, 0.13);
+      --primary-ink: #082f49;
+      --success: #22c55e;
+      --success-soft: rgba(34, 197, 94, 0.14);
+      --danger: #f43f5e;
+      --danger-soft: rgba(244, 63, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --shadow-sm: 0 1px 2px rgba(2, 6, 23, 0.35);
+      --shadow-md: 0 8px 24px rgba(2, 6, 23, 0.42);
+      --shadow-lg: 0 18px 48px rgba(2, 6, 23, 0.62);
+      --radius-sm: 9px;
+      --radius-md: 13px;
+      --radius-lg: 18px;
+      --header-bg: rgba(17, 25, 44, 0.86);
+      color-scheme: dark;
     }
+
     [data-theme="light"] {
-      --bg: #f8fafc; --card: #ffffff; --card-hover: #f1f5f9; --text: #0f172a;
-      --muted: #64748b; --primary: #0284c7; --primary-dark: #0369a1; --border: #e2e8f0;
+      --bg: #f4f7fb;
+      --bg-elev: #eef3f9;
+      --card: #ffffff;
+      --card-hover: #f8fafc;
+      --surface-inset: #f1f5f9;
+      --text: #0f172a;
+      --text-soft: #334155;
+      --muted: #64748b;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --primary-soft: rgba(2, 132, 199, 0.1);
+      --primary-ink: #ffffff;
+      --success: #16a34a;
+      --success-soft: rgba(22, 163, 74, 0.11);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.1);
+      --warn: #d97706;
+      --warn-soft: rgba(217, 119, 6, 0.12);
+      --border: rgba(15, 23, 42, 0.1);
+      --border-strong: rgba(15, 23, 42, 0.18);
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.16);
+      --header-bg: rgba(255, 255, 255, 0.88);
+      color-scheme: light;
     }
+
     [data-theme="warm"] {
-      --bg: #1c1917; --card: #292524; --card-hover: #35302e; --text: #f5f0e6;
-      --muted: #a8a29e; --primary: #d97706; --primary-dark: #b45309; --border: #44403c;
+      --bg: #171412;
+      --bg-elev: #1f1b18;
+      --card: #24201c;
+      --card-hover: #2e2924;
+      --surface-inset: #1a1613;
+      --text: #f5efe6;
+      --text-soft: #d6ccc0;
+      --muted: #a69a8d;
+      --primary: #e59a24;
+      --primary-hover: #c97f10;
+      --primary-soft: rgba(229, 154, 36, 0.15);
+      --primary-ink: #1f1608;
+      --success: #4ade80;
+      --success-soft: rgba(74, 222, 128, 0.14);
+      --danger: #fb7185;
+      --danger-soft: rgba(251, 113, 133, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.16);
+      --border: rgba(214, 204, 192, 0.14);
+      --border-strong: rgba(214, 204, 192, 0.25);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.65);
+      --header-bg: rgba(31, 27, 24, 0.9);
+      color-scheme: dark;
     }
-    * { box-sizing: border-box; font-family: 'Cairo', system-ui, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    * { box-sizing: border-box; font-family: 'Cairo', 'Plus Jakarta Sans', system-ui, sans-serif; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
     .auto-dir { unicode-bidi: plaintext; text-align: start; }
-    .container { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    .ltr-num { font-family: 'Plus Jakarta Sans', 'Cairo', sans-serif; font-variant-numeric: tabular-nums; direction: ltr; display: inline-block; }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+    .soft { color: var(--text-soft); }
+
+    .container { max-width: 1140px; margin: 0 auto; padding: 18px 16px 48px; }
+
+    /* Focus rings */
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    /* =========================================================================
+       Header & Global Search
+       ========================================================================= */
     header {
-      background: var(--card); border-bottom: 1px solid var(--border);
-      position: sticky; top: 0; z-index: 50; padding: 10px 16px;
+      background: var(--header-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      padding: 10px 16px;
     }
-    .header-inner { max-width: 1100px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-    .brand { font-size: 1.25rem; font-weight: 800; color: var(--primary); cursor: pointer; display: flex; align-items: center; gap: 8px; }
-    .nav-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .header-inner {
+      max-width: 1140px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      user-select: none;
+      white-space: nowrap;
+      letter-spacing: -0.01em;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      border: 1px solid var(--border);
+    }
+    .brand-title { font-family: 'Plus Jakarta Sans', 'Cairo', sans-serif; color: var(--primary); }
+
+    .global-search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 210px;
+      max-width: 440px;
+      margin-inline: auto;
+    }
+    .global-search-input {
+      width: 100%;
+      margin: 0;
+      padding: 8px 42px 8px 46px;
+      padding-inline-start: 42px;
+      padding-inline-end: 46px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-inset);
+      color: var(--text);
+      font-size: 0.88rem;
+      transition: border-color 0.16s, background 0.16s, box-shadow 0.16s;
+    }
+    .global-search-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: var(--card);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+    .global-search-input:focus ~ .search-kbd,
+    .global-search-input:not(:placeholder-shown) ~ .search-kbd {
+      opacity: 0;
+    }
+    .search-icon {
+      position: absolute;
+      inset-inline-start: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+      font-size: 0.92rem;
+    }
+    .search-kbd {
+      position: absolute;
+      inset-inline-end: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.7rem;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      background: var(--card);
+      padding: 1px 6px;
+      border-radius: 6px;
+      pointer-events: none;
+      font-family: 'Plus Jakarta Sans', monospace;
+      transition: opacity 0.14s ease;
+    }
+    .search-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      inset-inline: 0;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      max-height: 420px;
+      overflow-y: auto;
+      z-index: 90;
+      padding: 6px;
+    }
+    .search-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .search-item:hover { background: var(--card-hover); }
+    .search-item-title { font-weight: 700; font-size: 0.9rem; color: var(--text); }
+    .search-item-meta { font-size: 0.76rem; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+    .nav-actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+
+    /* =========================================================================
+       Buttons, Inputs, Badges
+       ========================================================================= */
     button, .btn {
-      background: var(--card-hover); color: var(--text); border: 1px solid var(--border);
-      padding: 7px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.9rem;
-      transition: 0.15s; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+      background: var(--card-hover);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: background 0.15s, border-color 0.15s, transform 0.12s, color 0.15s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
     }
-    button:hover, .btn:hover { border-color: var(--primary); }
-    .btn-sm { padding: 4px 10px; font-size: 0.8rem; border-radius: 8px; }
-    .btn-primary { background: var(--primary); color: #0f172a; border-color: var(--primary); }
-    .btn-primary:hover { background: var(--primary-dark); color: #fff; }
-    .btn-danger { background: rgba(239,68,68,0.15); color: var(--danger); border-color: var(--danger); }
-    .btn-success { background: rgba(34,197,94,0.15); color: var(--success); border-color: var(--success); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 16px; }
+    button:hover:not(:disabled), .btn:hover { border-color: var(--border-strong); background: var(--bg-elev); }
+    button:active:not(:disabled), .btn:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-icon { padding: 7px 10px; font-size: 0.95rem; }
+    .btn-sm { padding: 4px 10px; font-size: 0.78rem; border-radius: 8px; }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-ink);
+      border-color: transparent;
+      font-weight: 700;
+    }
+    .btn-primary:hover:not(:disabled), .btn-primary:hover { background: var(--primary-hover); color: #fff; border-color: transparent; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+    .btn-danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
+    .btn-success { background: var(--success-soft); color: var(--success); border-color: transparent; }
+    .btn-success:hover:not(:disabled) { background: var(--success); color: #052e16; }
+    .btn-warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+    .btn-warn:hover:not(:disabled) { background: var(--warn); color: #1f1608; }
+    .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    .btn-ghost:hover:not(:disabled) { background: var(--card-hover); color: var(--text); border-color: transparent; }
+
+    input, select, textarea {
+      width: 100%;
+      background: var(--surface-inset);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.92rem;
+      margin-top: 4px;
+      margin-bottom: 11px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+    input[type="date"] { text-align: start; }
+    label { font-size: 0.85rem; font-weight: 600; color: var(--text-soft); display: block; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: var(--primary-soft);
+      color: var(--primary);
+      white-space: nowrap;
+    }
+    .badge-warn { background: var(--warn-soft); color: var(--warn); }
+    .badge-success { background: var(--success-soft); color: var(--success); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger); }
+    .badge-neutral { background: var(--surface-inset); color: var(--muted); border: 1px solid var(--border); }
+    .badge-new { background: var(--success-soft); color: var(--success); }
+    .badge-hy { background: var(--warn-soft); color: var(--warn); }
+
+    /* =========================================================================
+       Layout Helpers & Surfaces
+       ========================================================================= */
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .space-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; margin-top: 14px; }
+
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
-      transition: 0.15s;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
     }
     .card.clickable { cursor: pointer; }
-    .card.clickable:hover { border-color: var(--primary); transform: translateY(-2px); }
-    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
-    .tab { background: transparent; border: none; color: var(--muted); padding: 8px 14px; border-radius: 8px; }
-    .tab.active { background: var(--primary); color: #0f172a; }
-    input, select, textarea {
-      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
-      padding: 9px 12px; border-radius: 10px; font-size: 0.95rem; margin-top: 4px; margin-bottom: 10px;
+    .card.clickable:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
     }
-    .badge {
-      display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
-      background: rgba(56,189,248,0.15); color: var(--primary);
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 28px;
+      margin-bottom: 4px;
     }
-    .badge-warn { background: rgba(245,158,11,0.15); color: var(--warn); }
-    .badge-success { background: rgba(34,197,94,0.15); color: var(--success); }
-    .badge-danger { background: rgba(239,68,68,0.15); color: var(--danger); }
-    .muted { color: var(--muted); font-size: 0.85rem; }
-    .hidden { display: none !important; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .space-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .section-title { margin: 0; font-size: 1.2rem; font-weight: 800; letter-spacing: -0.01em; }
+    .section-sub { margin: 2px 0 0; color: var(--muted); font-size: 0.86rem; }
+
+    /* =========================================================================
+       Home Hero Strip: Stats, Continue, Exam Countdown
+       ========================================================================= */
+    .hero-strip {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 14px;
+      margin-top: 6px;
+    }
+    .welcome-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .welcome-title { margin: 0; font-size: 1.35rem; font-weight: 800; line-height: 1.3; }
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .stat-tile {
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      text-align: start;
+    }
+    .stat-val { font-size: 1.22rem; font-weight: 800; color: var(--text); line-height: 1.2; text-align: start; }
+    .stat-val.ltr-num { display: block; direction: ltr; text-align: right; unicode-bidi: isolate; }
+    .stat-lbl { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+
+    .countdown-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 12px;
+    }
+    .exam-list { display: flex; flex-direction: column; gap: 8px; }
+    .exam-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+    }
+    .exam-days {
+      font-weight: 800;
+      font-size: 0.9rem;
+      white-space: nowrap;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .exam-days.urgent { background: var(--danger-soft); color: var(--danger); }
+    .exam-days.soon { background: var(--warn-soft); color: var(--warn); }
+
+    .continue-banner {
+      margin-top: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-sm);
+    }
+    .continue-banner:hover { border-color: var(--border-strong); }
+
+    /* Progress Bar */
+    .progress-wrap { margin-top: 12px; }
+    .progress-track {
+      height: 7px;
+      background: var(--surface-inset);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+    .progress-fill.complete { background: var(--success); }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+
+    /* Subject & Content Cards */
+    .subject-card { display: flex; flex-direction: column; justify-content: space-between; min-height: 158px; }
+    .subject-name { margin: 10px 0 4px; font-size: 1.08rem; font-weight: 800; line-height: 1.35; }
+    .lecture-card { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+    .lecture-title { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.45; }
+    .card-meta-icons { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.78rem; color: var(--muted); }
+
+    .leader-actions {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    /* Wrong Answers Highlight Card */
+    .wrong-bank-card {
+      margin-top: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 15px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 16px 0;
+      padding: 5px;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .tab {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+    }
+    .tab:hover { color: var(--text); background: var(--card-hover); border-color: transparent; }
+    .tab.active {
+      background: var(--card);
+      color: var(--primary);
+      border-color: var(--border);
+      box-shadow: var(--shadow-sm);
+      font-weight: 700;
+    }
+    .tab-count {
+      font-size: 0.72rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--bg-elev);
+      color: var(--muted);
+      margin-inline-start: 2px;
+    }
+    .tab.active .tab-count { background: var(--primary-soft); color: var(--primary); }
+
+    /* Segmented toggle */
+    .segmented {
+      display: inline-flex;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 3px;
+    }
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      border-radius: 7px;
+    }
+    .segmented button.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* =========================================================================
+       Modal & Toast
+       ========================================================================= */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: flex; align-items: center;
-      justify-content: center; z-index: 100; padding: 16px;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 120;
+      padding: 16px;
+      animation: fadeIn 0.14s ease;
     }
     .modal {
-      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-      padding: 20px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-lg);
+      animation: slideUp 0.18s ease;
     }
-    .mcq-option {
-      width: 100%; text-align: start; justify-content: flex-start; margin-top: 8px; padding: 12px;
-      background: var(--bg); border: 1px solid var(--border);
-    }
-    .mcq-option.correct { background: rgba(34,197,94,0.2); border-color: var(--success); color: var(--success); }
-    .mcq-option.wrong { background: rgba(239,68,68,0.2); border-color: var(--danger); color: var(--danger); }
-    .quiz-nav-grid {
-      display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0;
-    }
-    .q-pill {
-      min-width: 36px; height: 36px; padding: 0 8px; border-radius: 9px;
-      display: inline-flex; align-items: center; justify-content: center;
-      font-size: 0.85rem; font-weight: 700; cursor: pointer;
-      background: var(--bg); color: var(--text); border: 1px solid var(--border);
-    }
-    .q-pill.current { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(56,189,248,0.35); }
-    .q-pill.ans-correct { background: rgba(34,197,94,0.2); border-color: var(--success); color: var(--success); }
-    .q-pill.ans-wrong { background: rgba(239,68,68,0.2); border-color: var(--danger); color: var(--danger); }
-    .flashcard {
-      min-height: 180px; display: flex; align-items: center; justify-content: center; text-align: center;
-      font-size: 1.2rem; font-weight: 700; cursor: pointer; background: var(--bg);
-      border: 2px dashed var(--primary); border-radius: 14px; padding: 24px; margin: 16px 0;
-    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(10px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
     .toast {
-      position: fixed; bottom: 20px; left: 20px; background: var(--primary); color: #0f172a;
-      padding: 10px 18px; border-radius: 10px; font-weight: 700; z-index: 200;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+      position: fixed;
+      bottom: 22px;
+      left: 22px;
+      background: var(--primary);
+      color: var(--primary-ink);
+      padding: 10px 18px;
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+      font-size: 0.9rem;
+      z-index: 250;
+      box-shadow: var(--shadow-lg);
+      max-width: min(92vw, 400px);
+      animation: slideUp 0.18s ease;
     }
-    .leader-actions {
-      margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
-      display: flex; gap: 6px; justify-content: flex-end;
+
+    /* =========================================================================
+       Quiz View (Study & Exam Modes)
+       ========================================================================= */
+    .quiz-topbar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
     }
+    .timer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+    .timer-pill.low { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+
+    .quiz-nav-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+    .q-pill {
+      min-width: 36px;
+      height: 36px;
+      padding: 0 8px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--card);
+      color: var(--text-soft);
+      border: 1px solid var(--border);
+      position: relative;
+    }
+    .q-pill.current { border-color: var(--primary); color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+    .q-pill.ans-correct { background: var(--success-soft); border-color: transparent; color: var(--success); }
+    .q-pill.ans-wrong { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
+    .q-pill.ans-selected { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
+    .q-pill.flagged::after {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--warn);
+      position: absolute;
+      top: 3px;
+      inset-inline-end: 3px;
+    }
+
+    .mcq-option {
+      width: 100%;
+      text-align: start;
+      justify-content: flex-start;
+      margin-top: 9px;
+      padding: 13px 14px;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      white-space: normal;
+      line-height: 1.5;
+      font-weight: 600;
+    }
+    .mcq-option:hover:not(:disabled) { border-color: var(--primary); background: var(--card-hover); }
+    .mcq-opt-key {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      border-radius: 7px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--muted);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .mcq-option.selected { background: var(--primary-soft); border-color: var(--primary); color: var(--text); }
+    .mcq-option.selected .mcq-opt-key { background: var(--primary); color: var(--primary-ink); border-color: transparent; }
+    .mcq-option.correct { background: var(--success-soft); border-color: var(--success); color: var(--success); opacity: 1; }
+    .mcq-option.correct .mcq-opt-key { background: var(--success); color: #052e16; border-color: transparent; }
+    .mcq-option.wrong { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); opacity: 1; }
+    .mcq-option.wrong .mcq-opt-key { background: var(--danger); color: #fff; border-color: transparent; }
+
+    .mode-option {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 13px 14px;
+      background: var(--surface-inset);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .mode-option:hover { border-color: var(--border-strong); }
+    .mode-option.active { border-color: var(--primary); background: var(--primary-soft); }
+
+    .explanation-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+
+    /* =========================================================================
+       Flashcards (Active Recall)
+       ========================================================================= */
+    .flashcard {
+      min-height: 205px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+      font-size: 1.18rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--surface-inset);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 26px 22px;
+      margin: 14px 0;
+      user-select: none;
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+    .flashcard:hover { border-color: var(--primary); }
+    .flashcard.flipped { background: var(--primary-soft); border-color: var(--primary); }
+    .flashcard-side-label { font-size: 0.74rem; font-weight: 700; color: var(--muted); }
+
+    /* =========================================================================
+       Comments & Admin
+       ========================================================================= */
+    .comment-item {
+      background: var(--surface-inset);
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+    .comment-item.pinned { border-color: var(--primary); background: var(--primary-soft); }
+
     .admin-item {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
-      padding: 12px 14px; margin-bottom: 10px;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 34px 20px;
+      color: var(--muted);
+    }
+    .empty-state-icon { font-size: 2rem; margin-bottom: 8px; opacity: 0.85; }
+
+    .loading-card {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--muted);
+    }
+
+    /* =========================================================================
+       Responsive (Tablet & Phone)
+       ========================================================================= */
+    @media (max-width: 860px) {
+      .hero-strip { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      .global-search-wrap { order: 3; max-width: none; min-width: 100%; }
+      .search-kbd { display: none; }
+      .global-search-input { padding-inline-end: 14px; }
+      .stats-row { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .stat-val { font-size: 1.05rem; }
+      .container { padding: 14px 12px 44px; }
+      .toast { left: 12px; right: 12px; bottom: 14px; text-align: center; max-width: none; }
     }
   </style>
 </head>
 <body>
   <header>
     <div class="header-inner">
-      <div class="brand" onclick="goHome()">🩺 Med 24-29 <span id="offlineBadge" class="badge badge-warn hidden">أوفلاين</span></div>
-      <div class="nav-actions">
-        <button id="installBtn" class="btn-primary hidden" onclick="installPWA()">📲 تثبيت التطبيق</button>
-        <button onclick="cycleTheme()" title="تغيير المظهر">🎨</button>
-        <a href="https://gemini.google.com/app" target="_blank" class="btn" title="Gemini">Gemini</a>
-        <button id="adminBtn" class="btn-primary hidden" onclick="openAdminPanel()">⚙️ إدارة المنصة</button>
-        <button id="leaderBtn" class="hidden" onclick="openLeaderPanel()">إضافة محتوى </button>
-        <span id="userBadge" class="badge hidden"></span>
-        <button id="authBtn" class="btn-primary" onclick="openAuthModal()">تسجيل الدخول</button>
-        <button id="logoutBtn" class="hidden" onclick="logout()">خروج</button>
+      <div class="brand" onclick="goHome()" role="button" tabindex="0" onkeydown="if(event.key==='Enter')goHome()">
+        <span class="brand-mark">🩺</span>
+        <span class="brand-title">Med 24-29</span>
+        <span id="offlineBadge" class="badge badge-warn hidden">أوفلاين</span>
       </div>
+
+      <div class="global-search-wrap" id="globalSearchWrap">
+        <span class="search-icon" aria-hidden="true">🔍</span>
+        <input
+          id="globalSearchInput"
+          class="global-search-input"
+          type="search"
+          autocomplete="off"
+          placeholder="ابحث في المواد، المحاضرات، الملفات، الكويزات..."
+          oninput="handleGlobalSearch(this.value)"
+          onfocus="handleGlobalSearch(this.value)"
+        />
+        <span class="search-kbd" aria-hidden="true">/</span>
+        <div id="searchDropdown" class="search-dropdown hidden"></div>
+      </div>
+
+      <nav class="nav-actions" aria-label="التنقل الرئيسي">
+        <button id="installBtn" class="btn-primary btn-sm hidden" onclick="installPWA()">📲 تثبيت</button>
+        <button class="btn-icon" onclick="cycleTheme()" title="تغيير المظهر" aria-label="تغيير المظهر">🎨</button>
+        <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" class="btn btn-sm" title="مساعد Gemini">Gemini</a>
+        <button id="adminBtn" class="btn-primary btn-sm hidden" onclick="openAdminPanel()">⚙️ الإدارة</button>
+        <button id="leaderBtn" class="btn-sm hidden" onclick="openLeaderPanel()">+ محتوى</button>
+        <span id="userBadge" class="badge hidden"></span>
+        <button id="authBtn" class="btn-primary btn-sm" onclick="openAuthModal()">دخول</button>
+        <button id="logoutBtn" class="btn-sm hidden" onclick="logout()">خروج</button>
+      </nav>
     </div>
   </header>
 
   <main class="container" id="app"></main>
 
-  <!-- Modal -->
   <div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
-    <div class="modal" id="modalContent"></div>
+    <div class="modal" id="modalContent" role="dialog" aria-modal="true"></div>
   </div>
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script>
     // =========================================================================
-    // 0. تسجيل الـ Service Worker لتثبيت التطبيق على التابلت (PWA)
+    // 0. Service Worker & PWA Install
     // =========================================================================
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
@@ -169,19 +886,38 @@
     }
 
     // =========================================================================
-    // 1. إعدادات Supabase الخاصة بمشروع med-24-29
+    // 1. Supabase Configuration
     // =========================================================================
     const SUPABASE_URL = 'https://nawrohbdexfrssdzvyhs.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_I2nWW8Gi3u0FsfZEEe6kUQ_Gc3eO1rV';
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     // =========================================================================
-    // 2. حالة التطبيق (State)
+    // 2. App State & Constants
     // =========================================================================
+    const CONTENT_TYPES = [
+      { id: 'lecture', label: '📖 محاضرات' },
+      { id: 'files', label: '📂 ملفات' },
+      { id: 'practical', label: '🔬 عملي / سكاشن' },
+      { id: 'revision', label: '⭐ مراجعات' },
+      { id: 'exam_bank', label: '📝 امتحانات' }
+    ];
+    const CONTENT_TYPE_LABEL = {
+      lecture: 'محاضرة',
+      files: 'ملفات',
+      practical: 'عملي',
+      revision: 'مراجعة',
+      exam_bank: 'كويز'
+    };
+    const NEW_WINDOW_MS = 48 * 60 * 60 * 1000;
+    const THEME_META_COLOR = { dark: '#0b1120', light: '#f4f7fb', warm: '#171412' };
+    const OPT_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
     let state = {
       user: null,
       profile: null,
       subjects: [],
+      allLectures: [],
       examBank: [],
       showArchive: false,
       currentSubject: null,
@@ -189,72 +925,280 @@
       lectures: [],
       currentLecture: null,
       activeQuiz: null,
+      quizReviewFilter: 'all',
       showAdmin: false,
       adminTab: 'subjects',
       adminMcqFilter: '',
       adminSearch: '',
-      completedSet: new Set(JSON.parse(localStorage.getItem('med_completed_lectures') || '[]')),
-      theme: localStorage.getItem('med_theme') || 'dark'
+      completedSet: new Set(readJson('med_completed_lectures', [])),
+      theme: localStorage.getItem('med_theme') || 'dark',
+      lastActivity: readJson('med_last_activity', null),
+      exams: readJson('med_exams_v1', []),
+      studyStats: readJson('med_study_stats', {
+        streak: 0,
+        lastActiveDate: null,
+        todayDate: todayKey(),
+        todayCount: 0,
+        totalAnswered: 0,
+        totalCorrect: 0
+      }),
+      searchQuery: '',
+      searchResults: []
     };
 
-    const isLeader = () => state.profile?.role === 'leader';
+    let quizTimerHandle = null;
+    let toastTimerHandle = null;
+
+    const isLeader = () => state.profile?.role === 'leader' || state.profile?.is_super_admin === true;
     const isSuperAdmin = () => state.profile?.is_super_admin === true;
 
-    document.documentElement.setAttribute('data-theme', state.theme);
+    applyTheme(state.theme);
     window.addEventListener('online', () => document.getElementById('offlineBadge').classList.add('hidden'));
     window.addEventListener('offline', () => document.getElementById('offlineBadge').classList.remove('hidden'));
     if (!navigator.onLine) document.getElementById('offlineBadge').classList.remove('hidden');
 
+    // =========================================================================
+    // 3. Utilities & Security Helpers
+    // =========================================================================
+    function readJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
     function esc(str) {
-      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeUrl(url) {
+      const s = String(url ?? '').trim();
+      if (!s) return '';
+      if (/^https?:\/\//i.test(s) || s.startsWith('./') || s.startsWith('/')) return s;
+      return '';
+    }
+
+    function todayKey(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function isNewItem(createdAt) {
+      if (!createdAt) return false;
+      const ts = new Date(createdAt).getTime();
+      return Number.isFinite(ts) && (Date.now() - ts) <= NEW_WINDOW_MS;
+    }
+
+    function isHighYield(item) {
+      if (!item) return false;
+      if (item.is_high_yield === true) return true;
+      const hay = `${item.title || ''} ${item.summary_note || ''}`.toLowerCase();
+      return /high[\s-]*yield|\bhy\b|مهم للامتحان|مهم جداً|مهم جدا|⭐/.test(hay);
+    }
+
+    function formatDuration(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
     }
 
     function showToast(msg, isError = false) {
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.style.background = isError ? 'var(--danger)' : 'var(--primary)';
-      el.style.color = isError ? '#fff' : '#0f172a';
+      el.style.color = isError ? '#fff' : 'var(--primary-ink)';
       el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 3500);
+      clearTimeout(toastTimerHandle);
+      toastTimerHandle = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function applyTheme(theme) {
+      state.theme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      const meta = document.getElementById('metaThemeColor');
+      if (meta) meta.setAttribute('content', THEME_META_COLOR[theme] || '#0b1120');
     }
 
     function cycleTheme() {
       const themes = ['dark', 'light', 'warm'];
-      state.theme = themes[(themes.indexOf(state.theme) + 1) % themes.length];
-      document.documentElement.setAttribute('data-theme', state.theme);
-      localStorage.setItem('med_theme', state.theme);
-      showToast(state.theme === 'dark' ? 'الوضع الليلي' : state.theme === 'light' ? 'الوضع النهاري' : 'الوضع الدافئ');
+      const next = themes[(themes.indexOf(state.theme) + 1) % themes.length];
+      applyTheme(next);
+      localStorage.setItem('med_theme', next);
+      showToast(next === 'dark' ? 'الوضع الليلي' : next === 'light' ? 'الوضع النهاري' : 'الوضع الدافئ');
     }
 
     function openModal(html) {
       document.getElementById('modalContent').innerHTML = html;
       document.getElementById('modalBackdrop').classList.remove('hidden');
     }
+
     function closeModal() {
       document.getElementById('modalBackdrop').classList.add('hidden');
     }
 
+    async function copyText(text, successMsg = 'تم نسخ الرابط!') {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(successMsg);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast(successMsg); } catch { showToast(text); }
+        ta.remove();
+      }
+    }
+
+    function buildDeepLink(type, id) {
+      return `${location.origin}${location.pathname}#${type}=${encodeURIComponent(id)}`;
+    }
+
+    function copyDeepLink(type, id) {
+      copyText(buildDeepLink(type, id), '🔗 تم نسخ الرابط المباشر — ابعته في الجروب!');
+    }
+
+    function setUrlHash(type, id) {
+      const next = type && id ? `#${type}=${encodeURIComponent(id)}` : location.pathname + location.search;
+      try { history.replaceState(null, '', next); } catch {}
+    }
+
+    // Study Streak & Activity
+    function getNormalizedStreak() {
+      const stats = state.studyStats;
+      const today = todayKey();
+      const yesterday = todayKey(-1);
+      const streak = (stats.lastActiveDate === today || stats.lastActiveDate === yesterday) ? (stats.streak || 0) : 0;
+      const todayCount = stats.todayDate === today ? (stats.todayCount || 0) : 0;
+      return { streak, todayCount };
+    }
+
+    function recordStudyAction(amount = 1) {
+      const today = todayKey();
+      const yesterday = todayKey(-1);
+      const stats = { ...state.studyStats };
+
+      if (stats.lastActiveDate !== today) {
+        stats.streak = stats.lastActiveDate === yesterday ? (stats.streak || 0) + 1 : 1;
+        stats.lastActiveDate = today;
+      }
+      if (stats.todayDate !== today) {
+        stats.todayDate = today;
+        stats.todayCount = 0;
+      }
+      stats.todayCount += amount;
+      state.studyStats = stats;
+      localStorage.setItem('med_study_stats', JSON.stringify(stats));
+    }
+
+    function recordLastActivity(item) {
+      if (!item || !item.id) return;
+      const subName = state.subjects.find(s => s.id === item.subject_id)?.name || '';
+      state.lastActivity = {
+        id: item.id,
+        title: item.title,
+        subject_id: item.subject_id,
+        subject_name: subName,
+        content_type: item.content_type,
+        at: Date.now()
+      };
+      localStorage.setItem('med_last_activity', JSON.stringify(state.lastActivity));
+    }
+
+    // Wrong Answers Bank (local-first per user)
+    function wrongBankKey() {
+      return `med_wrong_answers_${state.user?.id || 'guest'}`;
+    }
+
+    function getWrongAnswers() {
+      return readJson(wrongBankKey(), []);
+    }
+
+    function saveWrongAnswers(list) {
+      localStorage.setItem(wrongBankKey(), JSON.stringify(list));
+    }
+
+    function addWrongAnswer(q, quizTitle) {
+      const list = getWrongAnswers();
+      const qKey = q.id || `txt:${String(q.question_text || '').slice(0, 80)}`;
+      const existing = list.find(item => item.key === qKey);
+      if (existing) {
+        existing.wrong_count = (existing.wrong_count || 1) + 1;
+        existing.last_wrong_at = Date.now();
+        existing.quiz_title = quizTitle || existing.quiz_title;
+      } else {
+        const opts = Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]');
+        list.unshift({
+          key: qKey,
+          id: q.id || qKey,
+          lecture_id: q.lecture_id || null,
+          quiz_title: quizTitle || 'كويز',
+          question_text: q.question_text,
+          options: opts,
+          correct_option_index: q.correct_option_index,
+          explanation: q.explanation || null,
+          wrong_count: 1,
+          last_wrong_at: Date.now()
+        });
+      }
+      saveWrongAnswers(list.slice(0, 300));
+    }
+
+    function removeWrongAnswerByKey(qKey) {
+      const list = getWrongAnswers().filter(item => item.key !== qKey && item.id !== qKey);
+      saveWrongAnswers(list);
+    }
+
+    function clearAllWrongAnswers() {
+      if (!confirm('متأكد من مسح كل الأسئلة من بنك غلطاتي؟')) return;
+      saveWrongAnswers([]);
+      showToast('تم تفريغ بنك غلطاتي');
+      render();
+    }
+
     // =========================================================================
-    // 3. المصادقة (Auth & Guest Mode)
+    // 4. Auth & Profile
     // =========================================================================
     async function initAuth() {
-      const { data: { session } } = await db.auth.getSession();
-      if (session?.user) {
-        state.user = session.user;
-        await loadProfile();
-      }
+      try {
+        const { data: { session } } = await db.auth.getSession();
+        if (session?.user) {
+          state.user = session.user;
+          await loadProfile();
+        }
+      } catch {}
       updateAuthUI();
     }
 
     async function loadProfile() {
       if (!state.user) return;
-      const { data } = await db.from('profiles').select('*').eq('id', state.user.id).single();
-      state.profile = data;
-      const { data: prog } = await db.from('student_progress').select('lecture_id').eq('user_id', state.user.id).eq('is_completed', true);
-      if (prog) {
-        prog.forEach(p => state.completedSet.add(p.lecture_id));
-        localStorage.setItem('med_completed_lectures', JSON.stringify([...state.completedSet]));
-      }
+      try {
+        const { data } = await db.from('profiles').select('*').eq('id', state.user.id).single();
+        state.profile = data;
+        const { data: prog } = await db
+          .from('student_progress')
+          .select('lecture_id')
+          .eq('user_id', state.user.id)
+          .eq('is_completed', true);
+        if (prog) {
+          prog.forEach(p => state.completedSet.add(p.lecture_id));
+          localStorage.setItem('med_completed_lectures', JSON.stringify([...state.completedSet]));
+        }
+      } catch {}
     }
 
     function updateAuthUI() {
@@ -268,10 +1212,8 @@
         logoutBtn.classList.remove('hidden');
         userBadge.classList.remove('hidden');
         userBadge.textContent = state.profile?.full_name || state.user.email.split('@')[0];
-        if (isLeader()) leaderBtn.classList.remove('hidden');
-        else leaderBtn.classList.add('hidden');
-        if (isSuperAdmin()) adminBtn.classList.remove('hidden');
-        else adminBtn.classList.add('hidden');
+        leaderBtn.classList.toggle('hidden', !isLeader());
+        adminBtn.classList.toggle('hidden', !isSuperAdmin());
       } else {
         authBtn.classList.remove('hidden');
         logoutBtn.classList.add('hidden');
@@ -283,18 +1225,21 @@
 
     function openAuthModal() {
       openModal(`
-        <h3>تسجيل الدخول / حساب جديد</h3>
-        <p class="muted">تقدر تتصفح وتذاكر كضيف، وسجل حساب بس عشان تكتب كومنت أو تفتح الكويزات وتحفظ تقدمك.</p>
-        <label>الاسم الكامل (للحساب الجديد فقط)</label>
-        <input id="authName" placeholder=" اكتب اسمك 🙂 " />
-        <label>البريد الإلكتروني</label>
+        <div class="space-between" style="margin-bottom:8px;">
+          <h3 style="margin:0;">تسجيل الدخول / حساب جديد</h3>
+          <button class="btn-sm btn-ghost" onclick="closeModal()">✕</button>
+        </div>
+        <p class="muted" style="margin-top:0;">تقدر تتصفح المحاضرات والملفات كضيف، وسجل حساب عشان تفتح الكويزات، بنك غلطاتي، وتحفظ تقدمك على كل أجهزتك.</p>
+        <label for="authName">الاسم الكامل (للحساب الجديد فقط)</label>
+        <input id="authName" placeholder="اكتب اسمك" />
+        <label for="authEmail">البريد الإلكتروني</label>
         <input id="authEmail" type="email" placeholder="example@gmail.com" />
-        <label>كلمة المرور</label>
-        <input id="authPass" type="password" placeholder="••••••••" />
+        <label for="authPass">كلمة المرور</label>
+        <input id="authPass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter') doLogin()" />
         <div class="row" style="margin-top:12px;">
           <button class="btn-primary" onclick="doLogin()">دخول</button>
           <button onclick="doSignup()">إنشاء حساب</button>
-          <button onclick="closeModal()">إلغاء</button>
+          <button class="btn-ghost" onclick="closeModal()">إلغاء</button>
         </div>
       `);
     }
@@ -302,6 +1247,7 @@
     async function doLogin() {
       const email = document.getElementById('authEmail').value.trim();
       const password = document.getElementById('authPass').value;
+      if (!email || !password) return showToast('أدخل البريد الإلكتروني وكلمة المرور', true);
       const { data, error } = await db.auth.signInWithPassword({ email, password });
       if (error) return showToast(error.message, true);
       state.user = data.user;
@@ -316,6 +1262,7 @@
       const full_name = document.getElementById('authName').value.trim() || 'طالب';
       const email = document.getElementById('authEmail').value.trim();
       const password = document.getElementById('authPass').value;
+      if (!email || !password) return showToast('أدخل البريد الإلكتروني وكلمة المرور', true);
       const { error } = await db.auth.signUp({ email, password, options: { data: { full_name } } });
       if (error) return showToast(error.message, true);
       showToast('تم إنشاء الحساب! لو طُلب تأكيد الإيميل افحص بريدك.');
@@ -323,78 +1270,336 @@
     }
 
     async function logout() {
+      stopQuizTimer();
       await db.auth.signOut();
       state.user = null;
       state.profile = null;
       state.showAdmin = false;
+      state.activeQuiz = null;
       updateAuthUI();
       showToast('تم تسجيل الخروج');
       render();
     }
 
     // =========================================================================
-    // 4. جلب البيانات مع Smart Cache
+    // 5. Data Loading (Smart Cache + Offline Fallback)
     // =========================================================================
     async function loadSubjects(force = false) {
       try {
         const { data: meta } = await db.from('app_meta').select('version_num').eq('key', 'data_version').single();
         const remoteVer = meta?.version_num || 1;
         const cachedVer = Number(localStorage.getItem('med_data_ver') || 0);
-        const cached = localStorage.getItem('med_subjects_cache');
+        const cached = readJson('med_subjects_cache', null);
 
         if (!force && cached && remoteVer === cachedVer) {
-          state.subjects = JSON.parse(cached);
+          state.subjects = cached;
           return;
         }
-        const { data, error } = await db.from('subjects').select('*').eq('is_deleted', false).order('order_index', { ascending: true });
+        const { data, error } = await db
+          .from('subjects')
+          .select('*')
+          .eq('is_deleted', false)
+          .order('order_index', { ascending: true });
         if (!error && data) {
           state.subjects = data;
           localStorage.setItem('med_subjects_cache', JSON.stringify(data));
           localStorage.setItem('med_data_ver', String(remoteVer));
         }
-      } catch (e) {
-        const cached = localStorage.getItem('med_subjects_cache');
-        if (cached) state.subjects = JSON.parse(cached);
+      } catch {
+        const cached = readJson('med_subjects_cache', null);
+        if (cached) state.subjects = cached;
       }
     }
 
+    async function loadAllLectures() {
+      try {
+        const { data, error } = await db
+          .from('lectures')
+          .select('*')
+          .eq('is_deleted', false)
+          .order('created_at', { ascending: true });
+        if (!error && data) {
+          state.allLectures = data;
+          state.examBank = data
+            .filter(l => l.content_type === 'exam_bank')
+            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+          localStorage.setItem('med_lectures_cache', JSON.stringify(data));
+          if (state.currentSubject) {
+            state.lectures = data.filter(l => l.subject_id === state.currentSubject.id);
+          }
+          return;
+        }
+      } catch {}
+      const cached = readJson('med_lectures_cache', []);
+      state.allLectures = cached;
+      state.examBank = cached
+        .filter(l => l.content_type === 'exam_bank')
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    }
+
     async function loadExamBank() {
-      const { data } = await db
-        .from('lectures')
-        .select('*')
-        .eq('content_type', 'exam_bank')
-        .eq('is_deleted', false)
-        .order('created_at', { ascending: false });
-      state.examBank = data || [];
+      await loadAllLectures();
     }
 
     // =========================================================================
-    // 5. التنقل والواجهات الرئيسية
+    // 6. Global Instant Search
+    // =========================================================================
+    function handleGlobalSearch(raw) {
+      const q = String(raw || '').trim().toLowerCase();
+      state.searchQuery = q;
+      const dd = document.getElementById('searchDropdown');
+      if (!dd) return;
+      if (!q) {
+        dd.classList.add('hidden');
+        dd.innerHTML = '';
+        return;
+      }
+
+      const subHits = state.subjects
+        .filter(s => `${s.name} ${s.code} ${s.term_label || ''}`.toLowerCase().includes(q))
+        .slice(0, 4)
+        .map(s => ({ kind: 'subject', item: s }));
+
+      const subMap = {};
+      state.subjects.forEach(s => subMap[s.id] = s.name);
+
+      const lecHits = state.allLectures
+        .filter(l => `${l.title} ${l.summary_note || ''} ${subMap[l.subject_id] || ''}`.toLowerCase().includes(q))
+        .slice(0, 10)
+        .map(l => ({ kind: 'lecture', item: l, subName: subMap[l.subject_id] || '' }));
+
+      const hits = [...subHits, ...lecHits];
+      state.searchResults = hits;
+
+      if (hits.length === 0) {
+        dd.innerHTML = `<div style="padding:16px; text-align:center;" class="muted">لا توجد نتائج مطابقة لـ "${esc(raw)}"</div>`;
+        dd.classList.remove('hidden');
+        return;
+      }
+
+      dd.innerHTML = hits.map((h, i) => {
+        if (h.kind === 'subject') {
+          const s = h.item;
+          return `
+            <div class="search-item" onclick="pickSearchResult(${i})">
+              <div style="min-width:0;">
+                <div class="search-item-title auto-dir">📚 ${esc(s.name)}</div>
+                <div class="search-item-meta">
+                  <span class="badge">${esc(s.code)}</span>
+                  <span>${esc(s.term_label || (s.is_active ? 'الترم الحالي' : 'أرشيف'))}</span>
+                </div>
+              </div>
+              <span class="muted">←</span>
+            </div>
+          `;
+        }
+        const l = h.item;
+        const locked = l.content_type === 'exam_bank' && !state.user;
+        return `
+          <div class="search-item" onclick="pickSearchResult(${i})">
+            <div style="min-width:0;">
+              <div class="search-item-title auto-dir">${locked ? '🔒 ' : ''}${esc(l.title)}</div>
+              <div class="search-item-meta">
+                <span class="badge ${l.content_type === 'exam_bank' ? 'badge-warn' : 'badge-neutral'}">${esc(CONTENT_TYPE_LABEL[l.content_type] || l.content_type)}</span>
+                ${h.subName ? `<span>${esc(h.subName)}</span>` : ''}
+                ${isNewItem(l.created_at) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
+                ${isHighYield(l) ? `<span class="badge badge-hy">⭐ مهم</span>` : ''}
+              </div>
+            </div>
+            <span class="muted">←</span>
+          </div>
+        `;
+      }).join('');
+      dd.classList.remove('hidden');
+    }
+
+    function pickSearchResult(idx) {
+      const hit = state.searchResults[idx];
+      hideSearchDropdown();
+      const input = document.getElementById('globalSearchInput');
+      if (input) input.value = '';
+      if (!hit) return;
+      if (hit.kind === 'subject') {
+        openSubjectById(hit.item.id);
+      } else {
+        const l = hit.item;
+        if (l.content_type === 'exam_bank' && !state.user) return requireLoginForQuiz();
+        if (l.content_type === 'exam_bank' && !l.pdf_url && !l.video_url) {
+          openExamBankItem(l.id);
+        } else {
+          openLectureById(l.id);
+        }
+      }
+    }
+
+    function hideSearchDropdown() {
+      const dd = document.getElementById('searchDropdown');
+      if (dd) dd.classList.add('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('globalSearchWrap');
+      if (wrap && !wrap.contains(e.target)) hideSearchDropdown();
+    });
+
+    // Global keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target.tagName || '').toLowerCase();
+      const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+      if ((e.key === '/' && !isTyping) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault();
+        const input = document.getElementById('globalSearchInput');
+        if (input) { input.focus(); input.select(); }
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        hideSearchDropdown();
+        if (!document.getElementById('modalBackdrop').classList.contains('hidden')) closeModal();
+        return;
+      }
+
+      // Quiz shortcuts when active
+      if (state.activeQuiz && !state.activeQuiz.finished && !isTyping && document.getElementById('modalBackdrop').classList.contains('hidden')) {
+        const keyMap = { '1': 0, '2': 1, '3': 2, '4': 3, 'a': 0, 'b': 1, 'c': 2, 'd': 3 };
+        const low = e.key.toLowerCase();
+        if (low in keyMap) {
+          const q = state.activeQuiz.questions[state.activeQuiz.idx];
+          const opts = Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]');
+          const optIdx = keyMap[low];
+          const canAnswer = state.activeQuiz.mode === 'exam' || state.activeQuiz.answers[state.activeQuiz.idx] === undefined;
+          if (optIdx < opts.length && canAnswer) selectQuizAnswer(optIdx);
+        } else if (e.key === 'ArrowLeft' && state.activeQuiz.idx + 1 < state.activeQuiz.questions.length) {
+          state.activeQuiz.idx++;
+          render();
+        } else if (e.key === 'ArrowRight' && state.activeQuiz.idx > 0) {
+          state.activeQuiz.idx--;
+          render();
+        }
+      }
+    });
+
+    // =========================================================================
+    // 7. Navigation & Deep Linking
     // =========================================================================
     function goHome() {
+      stopQuizTimer();
       state.showAdmin = false;
       state.currentSubject = null;
       state.currentLecture = null;
       state.activeQuiz = null;
+      setUrlHash(null, null);
       render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    async function openSubject(subject) {
+    function openSubjectById(id, tabType = null) {
+      const s = state.subjects.find(x => x.id === id);
+      if (!s) return;
+      openSubject(s, tabType);
+    }
+
+    async function openSubject(subject, tabType = null) {
+      stopQuizTimer();
       state.showAdmin = false;
       state.currentSubject = subject;
       state.currentLecture = null;
       state.activeQuiz = null;
-      const { data } = await db.from('lectures').select('*').eq('subject_id', subject.id).eq('is_deleted', false).order('created_at', { ascending: true });
-      state.lectures = data || [];
+      state.lectures = state.allLectures.filter(l => l.subject_id === subject.id);
+      if (tabType) {
+        state.currentType = tabType;
+      } else {
+        const firstWithContent = CONTENT_TYPES.find(t => state.lectures.some(l => l.content_type === t.id));
+        state.currentType = firstWithContent ? firstWithContent.id : 'lecture';
+      }
+      setUrlHash('subject', subject.id);
       render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      // Silent fresh sync in background if online
+      if (navigator.onLine) {
+        try {
+          const { data } = await db
+            .from('lectures')
+            .select('*')
+            .eq('subject_id', subject.id)
+            .eq('is_deleted', false)
+            .order('created_at', { ascending: true });
+          if (data && state.currentSubject?.id === subject.id && !state.currentLecture && !state.activeQuiz) {
+            state.lectures = data;
+            // update merged cache
+            const others = state.allLectures.filter(l => l.subject_id !== subject.id);
+            state.allLectures = [...others, ...data];
+            render();
+          }
+        } catch {}
+      }
+    }
+
+    function openLectureById(id) {
+      const lec = state.allLectures.find(l => l.id === id) || state.lectures.find(l => l.id === id);
+      if (!lec) return showToast('المحتوى غير موجود أو تم حذفه', true);
+      const sub = state.subjects.find(s => s.id === lec.subject_id);
+      if (sub) {
+        state.currentSubject = sub;
+        state.currentType = lec.content_type || 'lecture';
+        state.lectures = state.allLectures.filter(l => l.subject_id === sub.id);
+      }
+      openLecture(lec);
     }
 
     async function openLecture(lec) {
+      stopQuizTimer();
       state.showAdmin = false;
       state.currentLecture = lec;
       state.activeQuiz = null;
+      recordLastActivity(lec);
+      setUrlHash('lecture', lec.id);
       render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+
+    function continueLastActivity() {
+      const last = state.lastActivity;
+      if (!last) return;
+      if (last.content_type === 'exam_bank' && !state.user) return requireLoginForQuiz();
+      const lec = state.allLectures.find(l => l.id === last.id);
+      if (!lec) return showToast('تم حذف أو نقل هذا المحتوى', true);
+      if (lec.content_type === 'exam_bank' && !lec.pdf_url && !lec.video_url) {
+        openExamBankItem(lec.id);
+      } else {
+        openLectureById(lec.id);
+      }
+    }
+
+    async function handleHashRoute() {
+      const raw = (location.hash || '').replace(/^#/, '');
+      if (!raw) return false;
+      const eq = raw.indexOf('=');
+      if (eq === -1) return false;
+      const key = raw.slice(0, eq);
+      const val = decodeURIComponent(raw.slice(eq + 1));
+      if (!val) return false;
+
+      if (key === 'subject') {
+        const s = state.subjects.find(x => x.id === val);
+        if (s) { await openSubject(s); return true; }
+      } else if (key === 'lecture') {
+        const l = state.allLectures.find(x => x.id === val);
+        if (l) { openLectureById(l.id); return true; }
+      } else if (key === 'quiz') {
+        const q = state.examBank.find(x => x.id === val) || state.allLectures.find(x => x.id === val);
+        if (q) {
+          if (!state.user) requireLoginForQuiz();
+          else await openExamBankItem(q.id);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    window.addEventListener('hashchange', () => { handleHashRoute(); });
 
     function render() {
       const app = document.getElementById('app');
@@ -405,127 +1610,282 @@
       renderHomeView(app);
     }
 
+    // =========================================================================
+    // 8. Exam Countdown (Local-First, Zero DB Changes)
+    // =========================================================================
+    function daysUntil(dateStr) {
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      const target = new Date(dateStr + 'T00:00:00');
+      return Math.ceil((target - now) / (24 * 60 * 60 * 1000));
+    }
+
+    function openExamsModal() {
+      const sorted = [...state.exams].sort((a, b) => a.date.localeCompare(b.date));
+      openModal(`
+        <div class="space-between" style="margin-bottom:10px;">
+          <h3 style="margin:0;">📅 عدّاد الامتحانات القادمة</h3>
+          <button class="btn-sm btn-ghost" onclick="closeModal()">✕</button>
+        </div>
+        <p class="muted" style="margin-top:0;">ثبّت مواعيد الميدتيرم والفاينال عشان تفضل قدامك كل ما تفتح المنصة (محفوظة على جهازك).</p>
+        <div style="background:var(--surface-inset); border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px; margin-bottom:14px;">
+          <label for="examTitleInp">اسم الامتحان</label>
+          <input id="examTitleInp" placeholder="مثال: Midterm Toxicology" />
+          <label for="examDateInp">التاريخ</label>
+          <input id="examDateInp" type="date" min="${todayKey()}" />
+          <button class="btn-primary btn-sm" onclick="addExamCountdown()">+ إضافة الموعد</button>
+        </div>
+        <div class="exam-list">
+          ${sorted.length === 0 ? `<p class="muted" style="text-align:center; margin:6px 0;">لسه مضفتش مواعيد امتحانات.</p>` : sorted.map((ex, idx) => {
+            const d = daysUntil(ex.date);
+            const label = d < 0 ? 'انتهى' : d === 0 ? 'اليوم!' : `باقي ${d} يوم`;
+            return `
+              <div class="exam-row">
+                <div>
+                  <div style="font-weight:700;" class="auto-dir">${esc(ex.title)}</div>
+                  <div class="muted" style="font-size:0.76rem;">${esc(ex.date)}</div>
+                </div>
+                <div class="row">
+                  <span class="exam-days ${d <= 2 ? 'urgent' : d <= 7 ? 'soon' : ''}">${label}</span>
+                  <button class="btn-sm btn-danger" onclick="deleteExamCountdown('${esc(ex.id)}')">حذف</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `);
+    }
+
+    function addExamCountdown() {
+      const title = document.getElementById('examTitleInp').value.trim();
+      const date = document.getElementById('examDateInp').value;
+      if (!title || !date) return showToast('اكتب اسم الامتحان واختر التاريخ', true);
+      state.exams.push({ id: 'ex_' + Date.now(), title, date });
+      localStorage.setItem('med_exams_v1', JSON.stringify(state.exams));
+      showToast('تم إضافة موعد الامتحان 📅');
+      openExamsModal();
+      if (!state.currentSubject && !state.currentLecture && !state.activeQuiz && !state.showAdmin) render();
+    }
+
+    function deleteExamCountdown(id) {
+      state.exams = state.exams.filter(e => e.id !== id);
+      localStorage.setItem('med_exams_v1', JSON.stringify(state.exams));
+      openExamsModal();
+      if (!state.currentSubject && !state.currentLecture && !state.activeQuiz && !state.showAdmin) render();
+    }
+
+    // =========================================================================
+    // 9. Home View
+    // =========================================================================
     function renderHomeView(app) {
       const filtered = state.subjects.filter(s => state.showArchive ? !s.is_active : s.is_active);
+      const totalActiveItems = state.allLectures.filter(l => l.content_type !== 'exam_bank').length;
+      const doneActiveItems = state.allLectures.filter(l => l.content_type !== 'exam_bank' && state.completedSet.has(l.id)).length;
+      const overallPct = totalActiveItems > 0 ? Math.round((doneActiveItems / totalActiveItems) * 100) : 0;
+      const { streak, todayCount } = getNormalizedStreak();
+      const wrongList = state.user ? getWrongAnswers() : [];
+
+      const upcomingExams = state.exams
+        .map(ex => ({ ...ex, days: daysUntil(ex.date) }))
+        .filter(ex => ex.days >= 0)
+        .sort((a, b) => a.days - b.days)
+        .slice(0, 3);
+
+      const newCount = state.allLectures.filter(l => isNewItem(l.created_at)).length;
+      const last = state.lastActivity && state.allLectures.some(l => l.id === state.lastActivity.id) ? state.lastActivity : null;
+
       app.innerHTML = `
-        <div class="space-between" style="margin-top:10px;">
-          <div>
-            <h2 style="margin:0;">المواد الدراسية</h2>
-            <p class="muted" style="margin:4px 0 0;">اختر المادة للوصول للمحاضرات، الكويزات، وكروت المراجعة.</p>
+        <section class="hero-strip" aria-label="ملخص المذاكرة">
+          <div class="welcome-card">
+            <div>
+              <h1 class="welcome-title">
+                ${state.user ? `أهلاً، ${esc(state.profile?.full_name || state.user.email.split('@')[0])}` : 'كل محاضراتك وكويزاتك في مكان واحد'}
+              </h1>
+              <p class="muted" style="margin:5px 0 0;">
+                منصة Med 24-29 منظمة من غير زحمة تليجرام${newCount > 0 ? ` — نزل <strong style="color:var(--success);">${newCount} محتوى جديد</strong> آخر 48 ساعة.` : '.'}
+              </p>
+            </div>
+            <div class="stats-row">
+              <div class="stat-tile">
+                <div class="stat-val ltr-num">${streak > 0 ? `🔥 ${streak}` : '0'}</div>
+                <div class="stat-lbl">يوم متتالي</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-val ltr-num">${overallPct}%</div>
+                <div class="stat-lbl">نسبة الإنجاز</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-val ltr-num">${todayCount}</div>
+                <div class="stat-lbl">نشاط اليوم</div>
+              </div>
+            </div>
           </div>
-          <div class="row">
-            <button class="${!state.showArchive ? 'btn-primary' : ''}" onclick="state.showArchive=false; render()">الترم الحالي</button>
-            <button class="${state.showArchive ? 'btn-primary' : ''}" onclick="state.showArchive=true; render()">الأرشيف</button>
+
+          <div class="countdown-card">
+            <div class="space-between">
+              <strong style="font-size:0.96rem;">📅 الامتحانات القادمة</strong>
+              <button class="btn-sm" onclick="openExamsModal()">${upcomingExams.length ? 'تعديل' : '+ إضافة موعد'}</button>
+            </div>
+            ${upcomingExams.length === 0 ? `
+              <div class="muted" style="padding:10px 0; font-size:0.86rem;">
+                ثبّت مواعيد الميدتيرم أو الفاينال عشان يظهرلك عدّاد الأيام المتبقية هنا دايماً.
+              </div>
+            ` : `
+              <div class="exam-list">
+                ${upcomingExams.map(ex => `
+                  <div class="exam-row">
+                    <span style="font-weight:700; font-size:0.88rem;" class="auto-dir">${esc(ex.title)}</span>
+                    <span class="exam-days ${ex.days <= 2 ? 'urgent' : ex.days <= 7 ? 'soon' : ''}">
+                      ${ex.days === 0 ? 'اليوم!' : `باقي ${ex.days} يوم`}
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </section>
+
+        ${last ? `
+          <div class="continue-banner" role="region" aria-label="كمل من حيث وقفت">
+            <div style="min-width:0;">
+              <div class="muted" style="font-size:0.78rem;">كمل من حيث وقفت</div>
+              <div style="font-weight:800; font-size:0.98rem;" class="auto-dir">${esc(last.title)}</div>
+              ${last.subject_name ? `<div class="muted" style="font-size:0.78rem;">${esc(last.subject_name)} · ${esc(CONTENT_TYPE_LABEL[last.content_type] || '')}</div>` : ''}
+            </div>
+            <button class="btn-primary btn-sm" onclick="continueLastActivity()">متابعة ←</button>
+          </div>
+        ` : ''}
+
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">المواد الدراسية</h2>
+            <p class="section-sub">اختر المادة للوصول للمحاضرات، الملفات، الكويزات، وكروت المراجعة.</p>
+          </div>
+          <div class="segmented" role="tablist">
+            <button class="${!state.showArchive ? 'active' : ''}" onclick="state.showArchive=false; render()">الترم الحالي</button>
+            <button class="${state.showArchive ? 'active' : ''}" onclick="state.showArchive=true; render()">الأرشيف</button>
           </div>
         </div>
+
         ${filtered.length === 0 ? `
-          <div class="card" style="margin-top:18px; text-align:center;">
-            <h3>لا توجد مواد مضافة هنا بعد</h3>
-            <p class="muted">${isLeader() ? 'اضغط على "إضافة محتوى" لإضافة أول مادة.' : 'الليدرز هيضيفوا المواد هنا قريباً.'}</p>
+          <div class="card empty-state" style="margin-top:14px;">
+            <div class="empty-state-icon">📚</div>
+            <h3 style="margin:0 0 4px; color:var(--text);">لا توجد مواد مضافة هنا بعد</h3>
+            <p class="muted" style="margin:0;">${isLeader() ? 'اضغط على "+ محتوى" لإضافة أول مادة.' : 'الليدرز هيضيفوا المواد هنا قريباً.'}</p>
           </div>
         ` : `
           <div class="grid">
-            ${filtered.map(s => `
-              <div class="card clickable" onclick='openSubject(${JSON.stringify(s).replace(/'/g, "&apos;")})'>
-                <div class="space-between">
-                  <span class="badge auto-dir">${s.code}</span>
-                  <span class="muted">${s.term_label || ''}</span>
-                </div>
-                <h3 class="auto-dir" style="margin:12px 0 4px;">${s.name}</h3>
-                <span class="muted">${s.is_active ? 'نشطة الآن' : 'مؤرشفة'}</span>
-                ${isLeader() ? `
-                  <div class="leader-actions" onclick="event.stopPropagation()">
-                    <button class="btn-sm" onclick='openEditSubjectModal(${JSON.stringify(s).replace(/'/g, "&apos;")})'>✏️ تعديل</button>
-                    <button class="btn-sm btn-danger" onclick="deleteSubject('${s.id}', '${s.name.replace(/'/g, '')}')">🗑️ حذف</button>
-                  </div>
-                ` : ''}
-              </div>
-            `).join('')}
-          </div>
-        `}
-
-        <div style="margin-top:32px; padding-top:20px; border-top:1px solid var(--border);">
-          <div class="space-between">
-            <div>
-              <h2 style="margin:0;">📝 Exam bank</h2>
-            </div>
-          </div>
-          ${(!state.examBank || state.examBank.length === 0) ? `
-            <div class="card" style="margin-top:14px; text-align:center;">
-              <p class="muted" style="margin:0;">${isLeader() ? 'أضف أول كويز من لوحة إضافة محتوى ← تبويب "+ سؤال MCQ".' : 'سيتم إضافة الكويزات هنا قريباً.'}</p>
-            </div>
-          ` : `
-            <div class="grid">
-              ${state.examBank.map(q => {
-                const subName = state.subjects.find(s => s.id === q.subject_id)?.name || '';
-                const done = state.completedSet.has(q.id);
-                return `
-                  <div class="card clickable" onclick="${!state.user ? 'requireLoginForQuiz()' : `openExamBankItem('${q.id}')`}">
+            ${filtered.map(s => {
+              const subLecs = state.allLectures.filter(l => l.subject_id === s.id && l.content_type !== 'exam_bank');
+              const subDone = subLecs.filter(l => state.completedSet.has(l.id)).length;
+              const pct = subLecs.length > 0 ? Math.round((subDone / subLecs.length) * 100) : 0;
+              const hasNew = state.allLectures.some(l => l.subject_id === s.id && isNewItem(l.created_at));
+              return `
+                <article class="card clickable subject-card" onclick="openSubjectById('${esc(s.id)}')">
+                  <div>
                     <div class="space-between">
-                      <span class="badge ${!state.user ? 'badge-warn' : (done ? 'badge-success' : '')}">
-                        ${!state.user ? '🔒 سجّل دخولك للحل' : (done ? '✓ مكتمل' : '📝 كويز تفاعلي')}
-                      </span>
-                      <span class="muted">${subName}</span>
+                      <span class="badge auto-dir">${esc(s.code)}</span>
+                      <div class="row" style="gap:4px;">
+                        ${hasNew ? `<span class="badge badge-new">جديد ✨</span>` : ''}
+                        ${s.term_label ? `<span class="muted" style="font-size:0.76rem;">${esc(s.term_label)}</span>` : ''}
+                      </div>
                     </div>
-                    <h3 class="auto-dir" style="margin:12px 0 4px;">${q.title}</h3>
-                    ${q.uploaded_by ? `<div style="margin-top:6px;"><span class="badge badge-warn">Uploaded by: ${q.uploaded_by}</span></div>` : ''}
+                    <h3 class="subject-name auto-dir">${esc(s.name)}</h3>
+                    <div class="muted" style="font-size:0.8rem;">
+                      ${subLecs.length > 0 ? `${subLecs.length} عنصر دراسي` : (s.is_active ? 'نشطة الآن' : 'مؤرشفة')}
+                    </div>
+                  </div>
+                  <div>
+                    ${subLecs.length > 0 ? `
+                      <div class="progress-wrap">
+                        <div class="progress-track">
+                          <div class="progress-fill ${pct === 100 ? 'complete' : ''}" style="width:${pct}%"></div>
+                        </div>
+                        <div class="progress-meta">
+                          <span>${subDone} / ${subLecs.length} مكتملة</span>
+                          <span class="ltr-num" style="font-weight:700; color:${pct === 100 ? 'var(--success)' : 'var(--text-soft)'};">${pct}%</span>
+                        </div>
+                      </div>
+                    ` : ''}
                     ${isLeader() ? `
                       <div class="leader-actions" onclick="event.stopPropagation()">
-                        <button class="btn-sm btn-danger" onclick="deleteLecture('${q.id}', '${q.title.replace(/'/g, '')}')">🗑️ حذف</button>
+                        <button class="btn-sm btn-ghost" title="نسخ رابط المادة" onclick="copyDeepLink('subject', '${esc(s.id)}')">🔗</button>
+                        <button class="btn-sm" onclick="openEditSubjectById('${esc(s.id)}')">✏️ تعديل</button>
+                        <button class="btn-sm btn-danger" onclick="deleteSubjectById('${esc(s.id)}')">🗑️ حذف</button>
                       </div>
                     ` : ''}
                   </div>
-                `;
-              }).join('')}
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `}
+
+        <div class="section-head" style="padding-top:20px; border-top:1px solid var(--border);">
+          <div>
+            <h2 class="section-title">📝 Exam Bank</h2>
+            <p class="section-sub">اختر أي كويز وحلّه في وضع المذاكرة (شرح فوري) أو وضع الامتحان (تايمر ونتيجة في الآخر).</p>
+          </div>
+        </div>
+
+        ${state.user ? `
+          <div class="wrong-bank-card">
+            <div>
+              <div class="row" style="gap:8px;">
+                <strong style="font-size:1.02rem;">🎯 بنك غلطاتي</strong>
+                <span class="badge ${wrongList.length > 0 ? 'badge-danger' : 'badge-success'}">${wrongList.length} سؤال</span>
+              </div>
+              <div class="muted" style="margin-top:3px; font-size:0.84rem;">
+                ${wrongList.length > 0
+                  ? 'أي سؤال تغلط فيه يتحفظ هنا تلقائي. أول ما تجاوبه صح في المراجعة بيتشال لوحده!'
+                  : 'ممتاز! مفيش غلطات متجمعة عليك حالياً.'}
+              </div>
             </div>
-          `}
-        </div>
-      `;
-    }
+            <div class="row">
+              ${wrongList.length > 0 ? `
+                <button class="btn-danger btn-sm" onclick="clearAllWrongAnswers()">مسح الكل</button>
+                <button class="btn-primary btn-sm" onclick="startWrongAnswersQuiz()">راجع غلطاتي (${wrongList.length}) ←</button>
+              ` : ''}
+            </div>
+          </div>
+        ` : ''}
 
-    function renderSubjectView(app) {
-      const s = state.currentSubject;
-      const types = [
-        { id: 'lecture', label: '📖 محاضرات' },
-        { id: 'files', label: '📂 ملفات' },
-        { id: 'practical', label: '🔬 عملي / سكاشن' },
-        { id: 'revision', label: '⭐ مراجعات' },
-        { id: 'exam_bank', label: '📝 امتحانات' }
-      ];
-      const list = state.lectures.filter(l => l.content_type === state.currentType);
-
-      app.innerHTML = `
-        <div class="space-between">
-          <button onclick="goHome()">→ كل المواد</button>
-          <span class="badge auto-dir">${s.code} · ${s.term_label || ''}</span>
-        </div>
-        <h2 class="auto-dir" style="margin:12px 0 4px;">${s.name}</h2>
-        <div class="tabs">
-          ${types.map(t => `
-            <button class="tab ${state.currentType === t.id ? 'active' : ''}" onclick="state.currentType='${t.id}'; render()">${t.label}</button>
-          `).join('')}
-        </div>
-        ${list.length === 0 ? `<div class="card"><p class="muted" style="margin:0;">لا يوجد محتوى في هذا القسم حالياً.</p></div>` : `
+        ${(!state.examBank || state.examBank.length === 0) ? `
+          <div class="card empty-state" style="margin-top:14px;">
+            <p class="muted" style="margin:0;">${isLeader() ? 'أضف أول كويز من "+ محتوى" ← تبويب "+ سؤال MCQ".' : 'سيتم إضافة الكويزات هنا قريباً.'}</p>
+          </div>
+        ` : `
           <div class="grid">
-            ${list.map(l => {
-              const done = state.completedSet.has(l.id);
-              const isLockedQuiz = l.content_type === 'exam_bank' && !state.user;
+            ${state.examBank.map(q => {
+              const subName = state.subjects.find(s => s.id === q.subject_id)?.name || '';
+              const done = state.completedSet.has(q.id);
+              const isNew = isNewItem(q.created_at);
+              const hy = isHighYield(q);
               return `
-                <div class="card clickable" onclick='${isLockedQuiz ? 'requireLoginForQuiz()' : `openLecture(${JSON.stringify(l).replace(/'/g, "&apos;")})`}'>
-                  <div class="space-between">
-                    <span class="badge ${isLockedQuiz ? 'badge-warn' : (done ? 'badge-success' : '')}">
-                      ${isLockedQuiz ? '🔒 سجّل دخولك للحل' : (done ? '✓ مكتملة' : 'لم تكتمل')}
-                    </span>
-                  </div>
-                  <h3 class="auto-dir" style="margin:10px 0 6px;">${l.title}</h3>
-                  <div class="muted">${l.pdf_url ? '📄 PDF ' : ''}${l.video_url ? '🎥 فيديو' : ''}${l.content_type === 'exam_bank' && !l.pdf_url && !l.video_url ? '📝 كويز تفاعلي' : ''}</div>
-                  ${l.uploaded_by ? `<div style="margin-top:6px;"><span class="badge badge-warn">Uploaded by: ${l.uploaded_by}</span></div>` : ''}
-                  ${isLeader() ? `
-                    <div class="leader-actions" onclick="event.stopPropagation()">
-                      <button class="btn-sm btn-danger" onclick="deleteLecture('${l.id}', '${l.title.replace(/'/g, '')}')">🗑️ حذف</button>
+                <article class="card clickable lecture-card" onclick="${!state.user ? 'requireLoginForQuiz()' : `openExamBankItem('${esc(q.id)}')`}">
+                  <div>
+                    <div class="space-between">
+                      <div class="row" style="gap:5px;">
+                        <span class="badge ${!state.user ? 'badge-warn' : (done ? 'badge-success' : '')}">
+                          ${!state.user ? '🔒 سجّل للحل' : (done ? '✓ مكتمل' : 'كويز تفاعلي')}
+                        </span>
+                        ${isNew ? `<span class="badge badge-new">جديد ✨</span>` : ''}
+                        ${hy ? `<span class="badge badge-hy">⭐ مهم</span>` : ''}
+                      </div>
+                      <button class="btn-sm btn-ghost" title="نسخ رابط الكويز" onclick="event.stopPropagation(); copyDeepLink('quiz', '${esc(q.id)}')">🔗</button>
                     </div>
-                  ` : ''}
-                </div>
+                    <h3 class="lecture-title auto-dir" style="margin-top:10px;">${esc(q.title)}</h3>
+                    <div class="muted" style="font-size:0.8rem; margin-top:4px;">${esc(subName)}</div>
+                  </div>
+                  <div>
+                    ${q.uploaded_by ? `<div class="muted" style="font-size:0.76rem;">بواسطة: ${esc(q.uploaded_by)}</div>` : ''}
+                    ${isLeader() ? `
+                      <div class="leader-actions" onclick="event.stopPropagation()">
+                        <button class="btn-sm btn-danger" onclick="deleteLectureById('${esc(q.id)}')">🗑️ حذف</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                </article>
               `;
             }).join('')}
           </div>
@@ -533,117 +1893,466 @@
       `;
     }
 
-    async function renderLectureView(app) {
-      const l = state.currentLecture;
-      const done = state.completedSet.has(l.id);
-      const { data: comments } = await db.from('public_comments_view').select('*').eq('lecture_id', l.id).order('is_pinned', { ascending: false }).order('created_at', { ascending: false });
-      const { data: mcqs } = await db.from('mcqs').select('*').eq('lecture_id', l.id).eq('is_deleted', false);
-      const { data: cards } = await db.from('flashcards').select('*').eq('lecture_id', l.id).eq('is_deleted', false);
+    // =========================================================================
+    // 10. Subject View
+    // =========================================================================
+    function renderSubjectView(app) {
+      const s = state.currentSubject;
+      const list = state.lectures.filter(l => l.content_type === state.currentType);
+      const subStudyLecs = state.lectures.filter(l => l.content_type !== 'exam_bank');
+      const subDone = subStudyLecs.filter(l => state.completedSet.has(l.id)).length;
+      const pct = subStudyLecs.length > 0 ? Math.round((subDone / subStudyLecs.length) * 100) : 0;
 
       app.innerHTML = `
         <div class="space-between">
-          <button onclick="state.currentLecture=null; render()">→ ${state.currentSubject.name}</button>
-          <button class="${done ? 'btn-success' : ''}" onclick="toggleComplete('${l.id}')">${done ? '✓ تمت المذاكرة' : 'علّم كمكتملة'}</button>
-        </div>
-
-        <div class="card" style="margin-top:14px;">
-          <div class="space-between">
-            <h2 class="auto-dir" style="margin-top:0; margin-bottom:4px;">${l.title}</h2>
-            ${isLeader() ? `<button class="btn-sm btn-danger" onclick="deleteLecture('${l.id}', '${l.title.replace(/'/g, '')}', true)">🗑️ حذف المحاضرة</button>` : ''}
-          </div>
-          ${l.uploaded_by ? `<div style="margin-bottom:10px;"><span class="badge badge-warn">Uploaded by: ${l.uploaded_by}</span></div>` : ''}
-          ${l.summary_note ? `<p class="auto-dir" style="white-space:pre-line;">${l.summary_note}</p>` : ''}
-          <div class="row" style="margin-top:12px;">
-            ${l.pdf_url ? `
-              <a class="btn btn-primary" href="${l.pdf_url}" target="_blank">📄 فتح ملف PDF</a>
-              <button class="btn" onclick="downloadOrSharePdf('${l.pdf_url}', '${l.title.replace(/'/g, '')}.pdf')">📥 تحميل / فتح في Note</button>
-            ` : ''}
-            ${l.backup_url ? `<a class="btn" href="${l.backup_url}" target="_blank">🔗 رابط بديل</a>` : ''}
-            ${l.video_url ? `<a class="btn" href="${l.video_url}" target="_blank">🎥 مشاهدة الفيديو</a>` : ''}
-            ${(mcqs?.length || 0) > 0 ? `<button class="btn-success" onclick='${state.user ? `startQuiz(${JSON.stringify(mcqs).replace(/'/g, "&apos;")}, "${l.title.replace(/"/g, '')}")` : `requireLoginForQuiz()`}'>${state.user ? '📝' : '🔒'} كويز (${mcqs.length})</button>` : ''}
-            ${(cards?.length || 0) > 0 ? `<button onclick='startFlashcards(${JSON.stringify(cards).replace(/'/g, "&apos;")})'>🗂️ كروت مراجعة (${cards.length})</button>` : ''}
+          <button class="btn-sm" onclick="goHome()">→ كل المواد</button>
+          <div class="row">
+            <button class="btn-sm" onclick="copyDeepLink('subject', '${esc(s.id)}')">🔗 نسخ رابط المادة</button>
+            <span class="badge auto-dir">${esc(s.code)}${s.term_label ? ' · ' + esc(s.term_label) : ''}</span>
           </div>
         </div>
 
-        <div class="card" style="margin-top:14px;">
-          <h3 style="margin-top:0;">الملاحظات والنقاش</h3>
-          <textarea id="commentInput" rows="2" placeholder="اكتب سؤالك أو ملاحظتك على المحاضرة..."></textarea>
+        <div class="card" style="margin-top:12px;">
           <div class="space-between">
-            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-              <input id="anonCheck" type="checkbox" style="width:auto; margin:0;" />
-              <span>اسأل كمجهول (طالب مجهول)</span>
-            </label>
-            <button class="btn-primary" onclick="postComment('${l.id}')">إرسال</button>
+            <h1 class="auto-dir" style="margin:0; font-size:1.45rem;">${esc(s.name)}</h1>
+            <span class="badge ${pct === 100 && subStudyLecs.length > 0 ? 'badge-success' : ''}">${subDone} / ${subStudyLecs.length} مكتملة</span>
           </div>
-          <div style="margin-top:16px; display:flex; flex-direction:column; gap:10px;">
-            ${(comments || []).length === 0 ? '<p class="muted">لا توجد كومنتات بعد.</p>' : (comments || []).map(c => `
-              <div style="background:var(--bg); padding:10px 12px; border-radius:10px; border:1px solid ${c.is_pinned ? 'var(--primary)' : 'var(--border)'};">
-                <div class="space-between">
-                  <strong style="font-size:0.85rem; color:${c.is_anonymous ? 'var(--warn)' : 'var(--primary)'};">${c.is_pinned ? '📌 ' : ''}${c.display_name}</strong>
-                  <span class="muted" style="font-size:0.75rem;">${new Date(c.created_at).toLocaleDateString('ar-EG')}</span>
-                </div>
-                <p class="auto-dir" style="margin:6px 0 0;">${c.content}</p>
+          ${subStudyLecs.length > 0 ? `
+            <div class="progress-wrap">
+              <div class="progress-track">
+                <div class="progress-fill ${pct === 100 ? 'complete' : ''}" style="width:${pct}%"></div>
               </div>
-            `).join('')}
-          </div>
+            </div>
+          ` : ''}
         </div>
+
+        <div class="tabs" role="tablist">
+          ${CONTENT_TYPES.map(t => {
+            const cnt = state.lectures.filter(l => l.content_type === t.id).length;
+            return `
+              <button class="tab ${state.currentType === t.id ? 'active' : ''}" onclick="state.currentType='${t.id}'; render()">
+                ${t.label} <span class="tab-count">${cnt}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        ${list.length === 0 ? `
+          <div class="card empty-state">
+            <div class="empty-state-icon">📭</div>
+            <p class="muted" style="margin:0;">لا يوجد محتوى في هذا القسم حالياً.</p>
+          </div>
+        ` : `
+          <div class="grid">
+            ${list.map(l => {
+              const done = state.completedSet.has(l.id);
+              const isLockedQuiz = l.content_type === 'exam_bank' && !state.user;
+              const isNew = isNewItem(l.created_at);
+              const hy = isHighYield(l);
+              return `
+                <article class="card clickable lecture-card" onclick="${isLockedQuiz ? 'requireLoginForQuiz()' : `openLectureById('${esc(l.id)}')`}">
+                  <div>
+                    <div class="space-between">
+                      <div class="row" style="gap:5px;">
+                        <span class="badge ${isLockedQuiz ? 'badge-warn' : (done ? 'badge-success' : 'badge-neutral')}">
+                          ${isLockedQuiz ? '🔒 سجّل للحل' : (done ? '✓ مكتملة' : 'لم تكتمل')}
+                        </span>
+                        ${isNew ? `<span class="badge badge-new">جديد ✨</span>` : ''}
+                        ${hy ? `<span class="badge badge-hy">⭐ مهم</span>` : ''}
+                      </div>
+                      <button class="btn-sm btn-ghost" title="نسخ رابط المحاضرة" onclick="event.stopPropagation(); copyDeepLink('lecture', '${esc(l.id)}')">🔗</button>
+                    </div>
+                    <h3 class="lecture-title auto-dir" style="margin-top:10px;">${esc(l.title)}</h3>
+                  </div>
+                  <div>
+                    <div class="card-meta-icons">
+                      ${safeUrl(l.pdf_url) ? '<span>📄 PDF</span>' : ''}
+                      ${safeUrl(l.video_url) ? '<span>🎥 فيديو</span>' : ''}
+                      ${l.content_type === 'exam_bank' && !safeUrl(l.pdf_url) && !safeUrl(l.video_url) ? '<span>📝 كويز تفاعلي</span>' : ''}
+                      ${l.uploaded_by ? `<span>· ${esc(l.uploaded_by)}</span>` : ''}
+                    </div>
+                    ${isLeader() ? `
+                      <div class="leader-actions" onclick="event.stopPropagation()">
+                        <button class="btn-sm btn-danger" onclick="deleteLectureById('${esc(l.id)}')">🗑️ حذف</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `}
       `;
     }
 
-    async function toggleComplete(lecId) {
+    // =========================================================================
+    // 11. Lecture View
+    // =========================================================================
+    let activeLectureCache = { id: null, mcqs: [], cards: [] };
+
+    async function renderLectureView(app) {
+      const l = state.currentLecture;
+      const done = state.completedSet.has(l.id);
+      const scrollY = window.scrollY;
+
+      app.innerHTML = `<div class="card loading-card">جاري تحميل المحاضرة...</div>`;
+
+      const [commentsRes, mcqsRes, cardsRes] = await Promise.allSettled([
+        db.from('public_comments_view').select('*').eq('lecture_id', l.id).order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
+        db.from('mcqs').select('*').eq('lecture_id', l.id).eq('is_deleted', false),
+        db.from('flashcards').select('*').eq('lecture_id', l.id).eq('is_deleted', false)
+      ]);
+
+      // Avoid rendering stale lecture if user navigated away
+      if (state.currentLecture?.id !== l.id) return;
+
+      const comments = commentsRes.status === 'fulfilled' ? (commentsRes.value.data || []) : [];
+      const mcqs = mcqsRes.status === 'fulfilled' ? (mcqsRes.value.data || []) : [];
+      const cards = cardsRes.status === 'fulfilled' ? (cardsRes.value.data || []) : [];
+      activeLectureCache = { id: l.id, mcqs, cards };
+
+      const pdfUrl = safeUrl(l.pdf_url);
+      const backupUrl = safeUrl(l.backup_url);
+      const videoUrl = safeUrl(l.video_url);
+
+      app.innerHTML = `
+        <div class="space-between">
+          <button class="btn-sm" onclick="state.currentLecture=null; setUrlHash('subject', '${esc(state.currentSubject?.id || '')}'); render();">
+            → ${esc(state.currentSubject?.name || 'رجوع')}
+          </button>
+          <div class="row">
+            <button class="btn-sm" onclick="copyDeepLink('lecture', '${esc(l.id)}')">🔗 نسخ الرابط</button>
+            <button class="btn-sm ${done ? 'btn-success' : 'btn-primary'}" onclick="toggleComplete('${esc(l.id)}')">
+              ${done ? '✓ تمت المذاكرة' : 'علّم كمكتملة'}
+            </button>
+          </div>
+        </div>
+
+        <article class="card" style="margin-top:14px; padding:20px;">
+          <div class="space-between" style="align-items:flex-start;">
+            <div style="min-width:0;">
+              <div class="row" style="gap:6px; margin-bottom:8px;">
+                <span class="badge badge-neutral">${esc(CONTENT_TYPE_LABEL[l.content_type] || l.content_type)}</span>
+                ${isNewItem(l.created_at) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
+                ${isHighYield(l) ? `<span class="badge badge-hy">⭐ مهم للامتحان</span>` : ''}
+              </div>
+              <h1 class="auto-dir" style="margin:0; font-size:1.4rem; line-height:1.4;">${esc(l.title)}</h1>
+              ${l.uploaded_by ? `<div class="muted" style="margin-top:5px;">Uploaded by: ${esc(l.uploaded_by)}</div>` : ''}
+            </div>
+            ${isLeader() ? `<button class="btn-sm btn-danger" onclick="deleteLectureById('${esc(l.id)}', true)">🗑️ حذف</button>` : ''}
+          </div>
+
+          ${l.summary_note ? `
+            <div style="margin-top:14px; padding:12px 14px; background:var(--surface-inset); border:1px solid var(--border); border-radius:var(--radius-sm);">
+              <div class="auto-dir" style="white-space:pre-line; font-size:0.94rem;">${esc(l.summary_note)}</div>
+            </div>
+          ` : ''}
+
+          <div class="row" style="margin-top:16px;">
+            ${pdfUrl ? `
+              <a class="btn btn-primary" href="${esc(pdfUrl)}" target="_blank" rel="noopener noreferrer">📄 فتح ملف PDF</a>
+              <button class="btn" onclick="downloadLecturePdf('${esc(l.id)}')">📥 تحميل / فتح في Note</button>
+            ` : ''}
+            ${backupUrl ? `<a class="btn" href="${esc(backupUrl)}" target="_blank" rel="noopener noreferrer">🔗 رابط بديل</a>` : ''}
+            ${videoUrl ? `<a class="btn" href="${esc(videoUrl)}" target="_blank" rel="noopener noreferrer">🎥 مشاهدة الفيديو</a>` : ''}
+            ${mcqs.length > 0 ? `
+              <button class="btn-success" onclick="${state.user ? 'launchActiveLectureQuiz()' : 'requireLoginForQuiz()'}">
+                ${state.user ? '📝' : '🔒'} كويز (${mcqs.length} سؤال)
+              </button>
+            ` : ''}
+            ${cards.length > 0 ? `
+              <button onclick="launchActiveLectureFlashcards()">🗂️ كروت مراجعة (${cards.length})</button>
+            ` : ''}
+          </div>
+        </article>
+
+        <section class="card" style="margin-top:14px; padding:20px;">
+          <div class="space-between" style="margin-bottom:10px;">
+            <h2 style="margin:0; font-size:1.1rem;">💬 الملاحظات والنقاش (${comments.length})</h2>
+          </div>
+          <textarea id="commentInput" rows="2" placeholder="اكتب سؤالك أو تلخيصك للمحاضرة... (Ctrl+Enter للإرسال)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter') postComment('${esc(l.id)}')"></textarea>
+          <div class="space-between">
+            <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-weight:600; color:var(--muted);">
+              <input id="anonCheck" type="checkbox" style="width:auto; margin:0;" />
+              <span>اسأل كمجهول</span>
+            </label>
+            <button class="btn-primary btn-sm" onclick="postComment('${esc(l.id)}')">إرسال</button>
+          </div>
+          <div style="margin-top:16px; display:flex; flex-direction:column; gap:10px;">
+            ${comments.length === 0 ? '<p class="muted" style="margin:0; text-align:center; padding:10px 0;">لا توجد تعليقات بعد — كن أول من يشارك سؤالاً أو تلخيصاً!</p>' : comments.map(c => `
+              <div class="comment-item ${c.is_pinned ? 'pinned' : ''}">
+                <div class="space-between">
+                  <strong style="font-size:0.86rem; color:${c.is_anonymous ? 'var(--warn)' : 'var(--primary)'};">
+                    ${c.is_pinned ? '📌 ' : ''}${esc(c.display_name || 'طالب')}
+                  </strong>
+                  <span class="muted" style="font-size:0.75rem;">${c.created_at ? new Date(c.created_at).toLocaleDateString('ar-EG') : ''}</span>
+                </div>
+                <p class="auto-dir" style="margin:6px 0 0; white-space:pre-line; font-size:0.92rem;">${esc(c.content)}</p>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `;
+
+      if (scrollY > 0) window.scrollTo({ top: scrollY });
+    }
+
+    function downloadLecturePdf(lecId) {
+      const l = state.allLectures.find(x => x.id === lecId) || state.currentLecture;
+      const url = safeUrl(l?.pdf_url);
+      if (!url) return showToast('رابط الملف غير صالح', true);
+      downloadOrSharePdf(url, `${l.title || 'lecture'}.pdf`);
+    }
+
+    function launchActiveLectureQuiz() {
+      if (!activeLectureCache.mcqs.length) return showToast('مفيش أسئلة مضافة للمحاضرة دي', true);
+      openQuizLauncher(activeLectureCache.mcqs, state.currentLecture?.title || 'كويز المحاضرة', state.currentLecture?.id || null);
+    }
+
+    function launchActiveLectureFlashcards() {
+      if (!activeLectureCache.cards.length) return showToast('مفيش كروت مراجعة مضافة للمحاضرة دي', true);
+      startFlashcards(activeLectureCache.cards, state.currentLecture?.title || 'كروت مراجعة');
+    }
+
+    async function toggleComplete(lecId, silentRender = false) {
       if (state.completedSet.has(lecId)) {
         state.completedSet.delete(lecId);
         if (state.user) await db.from('student_progress').delete().eq('user_id', state.user.id).eq('lecture_id', lecId);
       } else {
         state.completedSet.add(lecId);
+        recordStudyAction(1);
         if (state.user) await db.from('student_progress').upsert({ user_id: state.user.id, lecture_id: lecId, is_completed: true });
       }
       localStorage.setItem('med_completed_lectures', JSON.stringify([...state.completedSet]));
-      render();
+      if (!silentRender) render();
     }
 
     async function postComment(lecId) {
       if (!state.user) return openAuthModal();
-      const content = document.getElementById('commentInput').value.trim();
+      const input = document.getElementById('commentInput');
+      const content = input.value.trim();
       const is_anonymous = document.getElementById('anonCheck').checked;
       if (!content) return showToast('اكتب الكومنت الأول', true);
       const { error } = await db.from('comments').insert({ lecture_id: lecId, user_id: state.user.id, content, is_anonymous });
       if (error) return showToast(error.message, true);
-      showToast('تم إضافة الكومنت');
+      showToast('تم إضافة الكومنت ✓');
       render();
     }
 
     // =========================================================================
-    // 6. الكويزات (MCQs) - شاشة كاملة مع التنقل بين الأسئلة
+    // 12. Quiz Engine (Study Mode + Exam Mode + Timer + Wrong Answers Bank)
     // =========================================================================
+    let pendingQuizPayload = null;
+
     function requireLoginForQuiz() {
-      showToast('سجّل دخولك الأول عشان تفتح الـ Exam bank وتبدأ الحل 🔒', true);
+      showToast('سجّل دخولك الأول عشان تفتح الكويزات وتحفظ تقدمك 🔒', true);
       openAuthModal();
     }
 
     async function openExamBankItem(lecId) {
       if (!state.user) return requireLoginForQuiz();
+      showToast('جاري تحميل الأسئلة...');
       const { data: mcqs, error } = await db.from('mcqs').select('*').eq('lecture_id', lecId).eq('is_deleted', false);
       if (error) return showToast('خطأ في تحميل الكويز: ' + error.message, true);
       if (!mcqs || mcqs.length === 0) return showToast('مفيش أسئلة مضافة في الكويز ده لسه', true);
-      const quizObj = state.examBank.find(q => q.id === lecId);
-      startQuiz(mcqs, quizObj?.title || 'كويز تفاعلي');
+      const quizObj = state.examBank.find(q => q.id === lecId) || state.allLectures.find(q => q.id === lecId);
+      if (quizObj) recordLastActivity(quizObj);
+      setUrlHash('quiz', lecId);
+      openQuizLauncher(mcqs, quizObj?.title || 'كويز تفاعلي', lecId);
     }
 
-    function startQuiz(questions, title = 'كويز تفاعلي') {
+    function startWrongAnswersQuiz() {
+      if (!state.user) return requireLoginForQuiz();
+      const wrongList = getWrongAnswers();
+      if (!wrongList.length) return showToast('بنك غلطاتي فاضي حالياً!');
+      openQuizLauncher(wrongList, '🎯 مراجعة بنك غلطاتي', null, true);
+    }
+
+    function openQuizLauncher(questions, title, lectureId = null, isWrongBank = false) {
+      pendingQuizPayload = { questions, title, lectureId, isWrongBank, mode: 'study', shuffle: false };
+      const defaultMins = Math.max(2, questions.length);
+      openModal(`
+        <div class="space-between" style="margin-bottom:8px;">
+          <h3 style="margin:0;" class="auto-dir">${esc(title)}</h3>
+          <button class="btn-sm btn-ghost" onclick="closeModal()">✕</button>
+        </div>
+        <p class="muted" style="margin-top:0;">عدد الأسئلة: <strong>${questions.length}</strong> — اختر طريقة الحل المناسبة ليك:</p>
+
+        <div style="display:flex; flex-direction:column; gap:9px; margin:14px 0;">
+          <div class="mode-option active" id="modeOptStudy" onclick="selectLaunchMode('study')">
+            <span style="font-size:1.3rem;">📖</span>
+            <div>
+              <div style="font-weight:800;">وضع المذاكرة</div>
+              <div class="muted" style="font-size:0.82rem;">تصحيح وشرح فوري بعد كل سؤال — مثالي للفهم والمراجعة.</div>
+            </div>
+          </div>
+          <div class="mode-option" id="modeOptExam" onclick="selectLaunchMode('exam')">
+            <span style="font-size:1.3rem;">⏱️</span>
+            <div>
+              <div style="font-weight:800;">وضع الامتحان</div>
+              <div class="muted" style="font-size:0.82rem;">تايمر + إخفاء الإجابات لحد التسليم + إمكانية تعليم سؤال للمراجعة (🚩).</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="examTimerSetup" class="hidden" style="background:var(--surface-inset); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; margin-bottom:12px;">
+          <label for="quizMinutesInput">مدة الامتحان (بالدقائق)</label>
+          <input id="quizMinutesInput" type="number" min="1" max="180" value="${defaultMins}" style="margin-bottom:0;" />
+        </div>
+
+        <label style="display:flex; align-items:center; gap:7px; cursor:pointer; margin-bottom:14px;">
+          <input id="quizShuffleCheck" type="checkbox" style="width:auto; margin:0;" />
+          <span>ترتيب الأسئلة عشوائياً</span>
+        </label>
+
+        <div class="row" style="justify-content:flex-end;">
+          <button class="btn-ghost" onclick="closeModal()">إلغاء</button>
+          <button class="btn-primary" onclick="confirmStartQuiz()">ابدأ الآن ←</button>
+        </div>
+      `);
+    }
+
+    function selectLaunchMode(mode) {
+      if (!pendingQuizPayload) return;
+      pendingQuizPayload.mode = mode;
+      document.getElementById('modeOptStudy')?.classList.toggle('active', mode === 'study');
+      document.getElementById('modeOptExam')?.classList.toggle('active', mode === 'exam');
+      document.getElementById('examTimerSetup')?.classList.toggle('hidden', mode !== 'exam');
+    }
+
+    function confirmStartQuiz() {
+      if (!pendingQuizPayload) return;
+      const shuffle = document.getElementById('quizShuffleCheck')?.checked;
+      let qs = [...pendingQuizPayload.questions];
+      if (shuffle) {
+        for (let i = qs.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [qs[i], qs[j]] = [qs[j], qs[i]];
+        }
+      }
+      const mode = pendingQuizPayload.mode;
+      const mins = Math.max(1, Number(document.getElementById('quizMinutesInput')?.value || qs.length));
+      const { title, lectureId, isWrongBank } = pendingQuizPayload;
+      pendingQuizPayload = null;
+      closeModal();
+      startQuiz(qs, title, { mode, lectureId, isWrongBank, timeLimitSec: mode === 'exam' ? mins * 60 : null });
+    }
+
+    function stopQuizTimer() {
+      if (quizTimerHandle) {
+        clearInterval(quizTimerHandle);
+        quizTimerHandle = null;
+      }
+    }
+
+    function startQuiz(questions, title = 'كويز تفاعلي', opts = {}) {
+      stopQuizTimer();
+      state.quizReviewFilter = 'all';
       state.activeQuiz = {
         title,
+        lectureId: opts.lectureId || null,
+        isWrongBank: !!opts.isWrongBank,
+        mode: opts.mode || 'study',
         questions,
         idx: 0,
         answers: {},
-        finished: false
+        flagged: {},
+        finished: false,
+        startedAt: Date.now(),
+        timeLimitSec: opts.timeLimitSec || null,
+        remainingSec: opts.timeLimitSec || null,
+        elapsedSec: 0
       };
+      if (state.activeQuiz.mode === 'exam' && state.activeQuiz.timeLimitSec) {
+        quizTimerHandle = setInterval(() => {
+          if (!state.activeQuiz || state.activeQuiz.finished) { stopQuizTimer(); return; }
+          state.activeQuiz.remainingSec--;
+          const pill = document.getElementById('quizTimerPill');
+          if (pill) {
+            pill.textContent = `⏱️ ${formatDuration(state.activeQuiz.remainingSec)}`;
+            pill.classList.toggle('low', state.activeQuiz.remainingSec <= 60);
+          }
+          if (state.activeQuiz.remainingSec <= 0) {
+            showToast('انتهى وقت الامتحان — تم التسليم تلقائياً');
+            finishQuiz(true);
+          }
+        }, 1000);
+      }
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function exitQuiz() {
+      stopQuizTimer();
       state.activeQuiz = null;
+      if (state.currentLecture) setUrlHash('lecture', state.currentLecture.id);
+      else if (state.currentSubject) setUrlHash('subject', state.currentSubject.id);
+      else setUrlHash(null, null);
+      render();
+    }
+
+    function finishQuiz(force = false) {
+      const quiz = state.activeQuiz;
+      if (!quiz) return;
+      const unanswered = quiz.questions.length - Object.keys(quiz.answers).length;
+      if (!force && quiz.mode === 'exam' && unanswered > 0) {
+        if (!confirm(`لسه فيه ${unanswered} سؤال بدون إجابة. متأكد إنك عايز تسلّم الامتحان دلوقتي؟`)) return;
+      }
+      stopQuizTimer();
+      quiz.finished = true;
+      quiz.elapsedSec = Math.max(1, Math.round((Date.now() - quiz.startedAt) / 1000));
+
+      // Save wrong answers / clear fixed ones in wrong bank
+      let clearedCount = 0;
+      quiz.questions.forEach((q, i) => {
+        const chosen = quiz.answers[i];
+        if (chosen === undefined) return;
+        const isCorrect = chosen === q.correct_option_index;
+        if (!isCorrect) {
+          addWrongAnswer(q, quiz.title);
+        } else if (quiz.isWrongBank) {
+          removeWrongAnswerByKey(q.key || q.id);
+          clearedCount++;
+        }
+      });
+
+      if (quiz.isWrongBank && clearedCount > 0) {
+        showToast(`عاش! شلنا ${clearedCount} سؤال من بنك غلطاتي ✓`);
+      }
+
+      if (quiz.lectureId && !state.completedSet.has(quiz.lectureId)) {
+        toggleComplete(quiz.lectureId, true);
+      }
+      recordStudyAction(Math.max(1, Object.keys(quiz.answers).length));
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function selectQuizAnswer(optionIdx) {
+      const quiz = state.activeQuiz;
+      if (!quiz || quiz.finished) return;
+      if (quiz.mode === 'study' && quiz.answers[quiz.idx] !== undefined) return;
+
+      quiz.answers[quiz.idx] = optionIdx;
+      const q = quiz.questions[quiz.idx];
+      if (quiz.mode === 'study') {
+        const isCorrect = optionIdx === q.correct_option_index;
+        if (!isCorrect) {
+          addWrongAnswer(q, quiz.title);
+        } else if (quiz.isWrongBank) {
+          removeWrongAnswerByKey(q.key || q.id);
+          showToast('إجابة صح — تم إزالته من بنك غلطاتي ✓');
+        }
+        recordStudyAction(1);
+      }
+      render();
+    }
+
+    function toggleFlagCurrentQuestion() {
+      const quiz = state.activeQuiz;
+      if (!quiz) return;
+      if (quiz.flagged[quiz.idx]) delete quiz.flagged[quiz.idx];
+      else quiz.flagged[quiz.idx] = true;
       render();
     }
 
@@ -653,20 +2362,62 @@
 
       if (quiz.finished) {
         let score = 0;
+        let wrongItems = 0;
         quiz.questions.forEach((q, i) => {
           if (quiz.answers[i] === q.correct_option_index) score++;
+          else wrongItems++;
         });
         const pct = Math.round((score / total) * 100);
+        const reviewList = quiz.questions
+          .map((q, i) => ({ q, i, chosen: quiz.answers[i], correct: quiz.answers[i] === q.correct_option_index }))
+          .filter(x => state.quizReviewFilter === 'wrong' ? !x.correct : true);
+
         app.innerHTML = `
-          <div class="card" style="text-align:center; padding:32px 20px; margin-top:20px;">
-            <h2 style="margin-top:0;">انتهى الكويز! 🎉</h2>
-            <p class="muted auto-dir">${quiz.title}</p>
-            <h1 style="color:var(--primary); font-size:2.5rem; margin:12px 0;">${score} / ${total}</h1>
-            <p class="badge ${pct >= 50 ? 'badge-success' : 'badge-warn'}" style="font-size:1rem; padding:4px 14px;">${pct}%</p>
-            <div class="row" style="justify-content:center; margin-top:20px;">
-              <button onclick="state.activeQuiz.finished=false; state.activeQuiz.idx=0; render();">مراجعة الإجابات</button>
-              <button class="btn-primary" onclick="exitQuiz()">رجوع للمنصة</button>
+          <div class="card" style="text-align:center; padding:30px 20px; margin-top:10px;">
+            <span class="badge ${quiz.mode === 'exam' ? 'badge-warn' : ''}">${quiz.mode === 'exam' ? 'وضع الامتحان' : 'وضع المذاكرة'}</span>
+            <h1 style="margin:10px 0 4px; font-size:1.55rem;">${pct >= 80 ? 'أداء ممتاز!' : pct >= 50 ? 'نتيجة جيدة!' : 'فرصة حلوة تراجع غلطاتك'}</h1>
+            <p class="muted auto-dir" style="margin:0;">${esc(quiz.title)}</p>
+            <div class="ltr-num" style="color:var(--primary); font-size:2.9rem; font-weight:800; margin:12px 0 6px;">${score} / ${total}</div>
+            <div class="row" style="justify-content:center; gap:8px;">
+              <span class="badge ${pct >= 50 ? 'badge-success' : 'badge-danger'}" style="font-size:0.9rem; padding:4px 12px;">${pct}%</span>
+              <span class="badge badge-neutral">⏱️ ${formatDuration(quiz.elapsedSec)}</span>
+              ${wrongItems > 0 ? `<span class="badge badge-danger">${wrongItems} خطأ / بدون إجابة</span>` : ''}
             </div>
+            <div class="row" style="justify-content:center; margin-top:20px;">
+              <button class="btn-primary" onclick="exitQuiz()">رجوع للمنصة</button>
+              <button onclick="startQuiz(state.activeQuiz.questions, state.activeQuiz.title, { mode: state.activeQuiz.mode, lectureId: state.activeQuiz.lectureId, isWrongBank: state.activeQuiz.isWrongBank, timeLimitSec: state.activeQuiz.timeLimitSec })">↻ إعادة الكويز</button>
+            </div>
+          </div>
+
+          <div class="section-head">
+            <h2 class="section-title">مراجعة الإجابات</h2>
+            <div class="segmented">
+              <button class="${state.quizReviewFilter === 'all' ? 'active' : ''}" onclick="state.quizReviewFilter='all'; render()">الكل (${total})</button>
+              <button class="${state.quizReviewFilter === 'wrong' ? 'active' : ''}" onclick="state.quizReviewFilter='wrong'; render()">الغلطات فقط (${wrongItems})</button>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:12px; margin-top:12px;">
+            ${reviewList.length === 0 ? `<div class="card empty-state"><p class="muted" style="margin:0;">مفيش غلطات — كل الإجابات صح! 👏</p></div>` : reviewList.map(({ q, i, chosen, correct }) => {
+              const opts = Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]');
+              return `
+                <div class="card">
+                  <div class="space-between" style="margin-bottom:8px;">
+                    <span class="badge ${correct ? 'badge-success' : 'badge-danger'}">سؤال ${i + 1} · ${correct ? 'صح ✓' : (chosen === undefined ? 'بدون إجابة' : 'خطأ ✕')}</span>
+                  </div>
+                  <div class="auto-dir" style="font-weight:700; line-height:1.6;">${esc(q.question_text)}</div>
+                  <div style="margin-top:8px;">
+                    ${opts.map((opt, oi) => {
+                      let cls = 'mcq-option auto-dir';
+                      if (oi === q.correct_option_index) cls += ' correct';
+                      else if (oi === chosen && !correct) cls += ' wrong';
+                      return `<div class="${cls}" style="cursor:default;"><span class="mcq-opt-key">${OPT_LETTERS[oi] || oi + 1}</span><span>${esc(opt)}</span></div>`;
+                    }).join('')}
+                  </div>
+                  ${q.explanation ? `<div class="explanation-box auto-dir">💡 <strong>التوضيح:</strong> ${esc(q.explanation)}</div>` : ''}
+                </div>
+              `;
+            }).join('')}
           </div>
         `;
         return;
@@ -676,91 +2427,154 @@
       const opts = Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]');
       const chosen = quiz.answers[quiz.idx];
       const isAnswered = chosen !== undefined;
+      const isStudy = quiz.mode === 'study';
+      const answeredCount = Object.keys(quiz.answers).length;
 
       app.innerHTML = `
-        <div class="space-between" style="margin-top:8px;">
-          <button onclick="exitQuiz()">→ خروج من الكويز</button>
-          <span class="badge">سؤال ${quiz.idx + 1} من ${total}</span>
+        <div class="quiz-topbar">
+          <div class="row">
+            <button class="btn-sm" onclick="exitQuiz()">→ خروج</button>
+            <span class="badge ${isStudy ? '' : 'badge-warn'}">${isStudy ? 'وضع المذاكرة' : 'وضع الامتحان'}</span>
+          </div>
+          <div class="row">
+            ${!isStudy && quiz.timeLimitSec ? `<span id="quizTimerPill" class="timer-pill ltr-num ${quiz.remainingSec <= 60 ? 'low' : ''}">⏱️ ${formatDuration(quiz.remainingSec)}</span>` : ''}
+            <span class="badge badge-neutral">سؤال ${quiz.idx + 1} / ${total} · حُلّ ${answeredCount}</span>
+            <button class="btn-sm ${quiz.flagged[quiz.idx] ? 'btn-warn' : ''}" onclick="toggleFlagCurrentQuestion()" title="علّم للمراجعة">🚩 ${quiz.flagged[quiz.idx] ? 'متعلّم' : 'مراجعة'}</button>
+          </div>
         </div>
 
-        <h3 class="auto-dir" style="margin:12px 0 6px;">${quiz.title}</h3>
+        <h2 class="auto-dir" style="margin:12px 0 4px; font-size:1.15rem;">${esc(quiz.title)}</h2>
 
         <div class="quiz-nav-grid">
           ${quiz.questions.map((item, i) => {
             let cls = 'q-pill';
             if (i === quiz.idx) cls += ' current';
+            if (quiz.flagged[i]) cls += ' flagged';
             if (quiz.answers[i] !== undefined) {
-              cls += quiz.answers[i] === item.correct_option_index ? ' ans-correct' : ' ans-wrong';
+              if (isStudy) cls += quiz.answers[i] === item.correct_option_index ? ' ans-correct' : ' ans-wrong';
+              else cls += ' ans-selected';
             }
             return `<button class="${cls}" onclick="state.activeQuiz.idx=${i}; render();">${i + 1}</button>`;
           }).join('')}
         </div>
 
-        <div class="card" style="margin-top:8px; padding:20px;">
-          <h3 class="auto-dir" style="margin-top:0; line-height:1.6;">${q.question_text}</h3>
+        <div class="card" style="padding:22px;">
+          <h3 class="auto-dir" style="margin:0 0 12px; line-height:1.65; font-size:1.1rem;">${esc(q.question_text)}</h3>
           <div>
             ${opts.map((opt, i) => {
               let cls = 'mcq-option auto-dir';
-              if (isAnswered) {
+              if (isStudy && isAnswered) {
                 if (i === q.correct_option_index) cls += ' correct';
                 else if (i === chosen) cls += ' wrong';
+              } else if (!isStudy && i === chosen) {
+                cls += ' selected';
               }
-              return `<button class="${cls}" ${isAnswered ? 'disabled' : ''} onclick="selectQuizAnswer(${i})">${opt}</button>`;
+              const disabled = isStudy && isAnswered;
+              return `<button class="${cls}" ${disabled ? 'disabled' : ''} onclick="selectQuizAnswer(${i})"><span class="mcq-opt-key">${OPT_LETTERS[i] || i + 1}</span><span>${esc(opt)}</span></button>`;
             }).join('')}
           </div>
-          ${isAnswered && q.explanation ? `
-            <div style="margin-top:14px; padding:12px; border-radius:10px; background:var(--bg); border:1px solid var(--border);" class="auto-dir">
-              💡 <strong>التوضيح:</strong> ${q.explanation}
-            </div>
+          ${isStudy && isAnswered && q.explanation ? `
+            <div class="explanation-box auto-dir">💡 <strong>التوضيح:</strong> ${esc(q.explanation)}</div>
           ` : ''}
         </div>
 
         <div class="space-between" style="margin-top:16px;">
           <button onclick="state.activeQuiz.idx--; render();" ${quiz.idx === 0 ? 'disabled' : ''}>→ السابق</button>
-          ${quiz.idx + 1 < total
-            ? `<button class="btn-primary" onclick="state.activeQuiz.idx++; render();">التالي ←</button>`
-            : `<button class="btn-success" onclick="state.activeQuiz.finished=true; render();">إنهاء وعرض النتيجة ✓</button>`
-          }
+          <span class="muted" style="font-size:0.78rem;">اختصارات: 1–4 للاختيار · الأسهم للتنقل</span>
+          <div class="row">
+            ${!isStudy && quiz.idx + 1 < total ? `<button class="btn-sm btn-ghost" onclick="finishQuiz()">تسليم مبكر</button>` : ''}
+            ${quiz.idx + 1 < total
+              ? `<button class="btn-primary" onclick="state.activeQuiz.idx++; render();">التالي ←</button>`
+              : `<button class="btn-success" onclick="finishQuiz()">إنهاء وعرض النتيجة ✓</button>`
+            }
+          </div>
         </div>
       `;
     }
 
-    function selectQuizAnswer(optionIdx) {
-      state.activeQuiz.answers[state.activeQuiz.idx] = optionIdx;
-      render();
-    }
+    // =========================================================================
+    // 13. Flashcards (Active Recall: "فاكره" / "راجعهولي تاني")
+    // =========================================================================
+    function startFlashcards(cards, title = 'كروت مراجعة') {
+      const queue = [...cards];
+      const total = cards.length;
+      const masteredSet = new Set();
+      let againCount = 0;
+      let flipped = false;
 
-    function startFlashcards(cards) {
-      let idx = 0, flipped = false;
-      const showCard = () => {
-        const c = cards[idx];
+      const renderCard = () => {
+        if (queue.length === 0) {
+          recordStudyAction(Math.max(1, Math.min(total, 5)));
+          openModal(`
+            <div style="text-align:center; padding:18px 8px;">
+              <div style="font-size:2.4rem; margin-bottom:8px;">🎉</div>
+              <h3 style="margin:0 0 6px;">خلصت كل الكروت!</h3>
+              <p class="muted" style="margin:0 0 18px;">أتقنت <strong>${total}</strong> كارت${againCount > 0 ? ` (راجعت ${againCount} مرة إضافية لتثبيت الحفظ)` : ' من أول مرة!'}.</p>
+              <div class="row" style="justify-content:center;">
+                <button onclick="startFlashcards(activeLectureCache.cards, '${esc(title)}')">↻ مراجعة تانية</button>
+                <button class="btn-primary" onclick="closeModal()">تمام</button>
+              </div>
+            </div>
+          `);
+          return;
+        }
+
+        const c = queue[0];
+        const donePct = Math.round((masteredSet.size / total) * 100);
         openModal(`
           <div class="space-between">
-            <span class="badge">كارت ${idx + 1} من ${cards.length}</span>
-            <button onclick="closeModal()">إغلاق</button>
+            <span class="badge">متبقي ${queue.length} · متقن ${masteredSet.size} / ${total}</span>
+            <button class="btn-sm btn-ghost" onclick="closeModal()">إغلاق</button>
           </div>
-          <div class="flashcard auto-dir" onclick="flipCard()">${flipped ? c.back_text : c.front_text}</div>
-          <div class="space-between">
-            <button onclick="prevCard()" ${idx === 0 ? 'disabled' : ''}>السابق</button>
-            <span class="muted">اضغط على الكارت لقلبه</span>
-            <button class="btn-primary" onclick="nextCard()">${idx + 1 < cards.length ? 'التالي' : 'إنهاء'}</button>
+          <div class="progress-wrap" style="margin-top:10px;">
+            <div class="progress-track">
+              <div class="progress-fill ${donePct === 100 ? 'complete' : ''}" style="width:${donePct}%"></div>
+            </div>
           </div>
+          <div class="flashcard auto-dir ${flipped ? 'flipped' : ''}" onclick="window.__fcFlip()">
+            <span class="flashcard-side-label">${flipped ? 'الإجابة' : 'السؤال / المصطلح'}</span>
+            <div>${esc(flipped ? c.back_text : c.front_text)}</div>
+          </div>
+          ${flipped ? `
+            <div class="row" style="justify-content:center; gap:10px;">
+              <button class="btn-warn" style="flex:1;" onclick="window.__fcAgain()">↻ راجعهولي تاني</button>
+              <button class="btn-success" style="flex:1;" onclick="window.__fcKnow()">✔️ فاكره</button>
+            </div>
+          ` : `
+            <div style="text-align:center;">
+              <button class="btn-primary" onclick="window.__fcFlip()">إظهار الإجابة</button>
+            </div>
+          `}
         `);
-        window.flipCard = () => { flipped = !flipped; showCard(); };
-        window.prevCard = () => { if (idx > 0) { idx--; flipped = false; showCard(); } };
-        window.nextCard = () => { if (idx + 1 < cards.length) { idx++; flipped = false; showCard(); } else closeModal(); };
+
+        window.__fcFlip = () => { flipped = !flipped; renderCard(); };
+        window.__fcKnow = () => {
+          const item = queue.shift();
+          masteredSet.add(item.id || item.front_text);
+          flipped = false;
+          renderCard();
+        };
+        window.__fcAgain = () => {
+          const item = queue.shift();
+          againCount++;
+          const insertAt = Math.min(queue.length, Math.max(1, 2));
+          queue.splice(insertAt, 0, item);
+          flipped = false;
+          renderCard();
+        };
       };
-      showCard();
+
+      renderCard();
     }
 
     // =========================================================================
-    // 7. لوحة تحكم الليدر (إضافة + تعديل + حذف + رفع PDF + MCQs)
+    // 14. Leader Panel (Add / Edit / Delete / PDF Upload / MCQs)
     // =========================================================================
     function openLeaderPanel() {
       openModal(`
         <div class="space-between">
-          <h3 style="margin:0;">إضافة محتوى  </h3>
-          <button onclick="closeModal()">إغلاق</button>
+          <h3 style="margin:0;">إضافة محتوى</h3>
+          <button class="btn-sm btn-ghost" onclick="closeModal()">إغلاق</button>
         </div>
         <div class="tabs" id="leaderTabs">
           <button class="tab active" data-ltab="sub" onclick="switchLeaderTab('sub')">+ مادة</button>
@@ -808,13 +2622,18 @@
       render();
     }
 
+    function openEditSubjectById(id) {
+      const s = state.subjects.find(x => x.id === id) || (window.__adminSubjectsCache || []).find(x => x.id === id);
+      if (s) openEditSubjectModal(s);
+    }
+
     function openEditSubjectModal(s) {
       openModal(`
         <div class="space-between">
           <h3 style="margin:0;">✏️ تعديل المادة</h3>
-          <button onclick="closeModal()">إغلاق</button>
+          <button class="btn-sm btn-ghost" onclick="closeModal()">إغلاق</button>
         </div>
-        <div style="margin-top:14px;">
+        <div style="margin-top:12px;">
           <label>اسم المادة</label>
           <input id="editSubName" value="${esc(s.name)}" />
           <label>كود المادة</label>
@@ -826,7 +2645,7 @@
             <option value="true" ${s.is_active ? 'selected' : ''}>نشطة (الترم الحالي)</option>
             <option value="false" ${!s.is_active ? 'selected' : ''}>مؤرشفة (الأرشيف)</option>
           </select>
-          <button class="btn-primary" onclick="saveEditSubject('${s.id}')">حفظ التعديلات</button>
+          <button class="btn-primary" onclick="saveEditSubject('${esc(s.id)}')">حفظ التعديلات</button>
         </div>
       `);
     }
@@ -845,6 +2664,11 @@
       render();
     }
 
+    function deleteSubjectById(id) {
+      const s = state.subjects.find(x => x.id === id);
+      if (s) deleteSubject(s.id, s.name);
+    }
+
     async function deleteSubject(id, name) {
       if (!confirm(`هل أنت متأكد من حذف مادة "${name}"؟`)) return;
       const { error } = await db.from('subjects').update({ is_deleted: true }).eq('id', id);
@@ -854,14 +2678,19 @@
       render();
     }
 
+    function deleteLectureById(id, goBack = false) {
+      const l = state.allLectures.find(x => x.id === id) || state.lectures.find(x => x.id === id) || state.currentLecture;
+      if (l) deleteLecture(l.id, l.title, goBack);
+    }
+
     async function deleteLecture(id, title, goBack = false) {
       if (!confirm(`هل أنت متأكد من حذف "${title}"؟`)) return;
       const { error } = await db.from('lectures').update({ is_deleted: true }).eq('id', id);
       if (error) return showToast(error.message, true);
       showToast('تم الحذف بنجاح');
-      await loadExamBank();
+      await loadAllLectures();
       if (goBack) state.currentLecture = null;
-      if (state.currentSubject) openSubject(state.currentSubject);
+      if (state.currentSubject) openSubject(state.currentSubject, state.currentType);
       else render();
     }
 
@@ -872,7 +2701,7 @@
       }
       document.getElementById('leaderBody').innerHTML = `
         <label>المادة</label>
-        <select id="lecSub">${state.subjects.map(s => `<option value="${s.id}" ${state.currentSubject?.id === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}</select>
+        <select id="lecSub">${state.subjects.map(s => `<option value="${esc(s.id)}" ${state.currentSubject?.id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
         <label>النوع</label>
         <select id="lecType">
           <option value="lecture">محاضرة نظري</option>
@@ -882,7 +2711,7 @@
           <option value="exam_bank">امتحانات / Exam bank</option>
         </select>
         <label>عنوان المحاضرة أو الكويز</label>
-        <input id="lecTitle" placeholder="مثال: Organophosphates Poisoning" />
+        <input id="lecTitle" placeholder="مثال: Organophosphates Poisoning (High-Yield ⭐)" />
         <label>ارفع ملف PDF من جهازك (اختياري)</label>
         <input type="file" id="lecFile" accept=".pdf" />
         <label>أو رابط PDF جاهز (اختياري)</label>
@@ -891,7 +2720,7 @@
         <input id="lecBackup" placeholder="https://..." />
         <label>رابط فيديو (اختياري)</label>
         <input id="lecVideo" placeholder="https://..." />
-        <label>ملخص سريع (اختياري)</label>
+        <label>ملخص سريع (اختياري — اكتب "مهم للامتحان" أو "High-Yield" لتمييزها بنجمة ⭐)</label>
         <textarea id="lecNote" rows="2"></textarea>
         <button id="saveLecBtn" class="btn-primary" onclick="addLecture()">إضافة المحتوى</button>
       `;
@@ -932,10 +2761,7 @@
           return showToast('فشل رفع الملف: ' + uploadError.message, true);
         }
 
-        const { data: { publicUrl } } = db.storage
-          .from('lectures-bucket')
-          .getPublicUrl(filePath);
-
+        const { data: { publicUrl } } = db.storage.from('lectures-bucket').getPublicUrl(filePath);
         payload.pdf_url = publicUrl;
       }
 
@@ -947,9 +2773,9 @@
       }
 
       showToast('تم إضافة المحتوى بنجاح! 🎉');
-      await loadExamBank();
+      await loadAllLectures();
       closeModal();
-      if (state.currentSubject) openSubject(state.currentSubject);
+      if (state.currentSubject) openSubject(state.currentSubject, payload.content_type);
       else render();
     }
 
@@ -963,16 +2789,14 @@
       document.getElementById('leaderBody').innerHTML = `
         <label>اسم الكويز / المحاضرة (اكتبه يدوي — هيظهر في Exam bank)</label>
         <input id="mcqCustomTitle" placeholder="مثال: Toxicology Quiz 1 - Organophosphates" />
-
         <label>المادة (للكويز المستقل)</label>
         <select id="mcqSub">
-          ${state.subjects.map(s => `<option value="${s.id}" ${state.currentSubject?.id === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
+          ${state.subjects.map(s => `<option value="${esc(s.id)}" ${state.currentSubject?.id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
         </select>
-
         <label>أو اربطه بمحاضرة موجودة عالمنصة (اختياري)</label>
         <select id="mcqLec">
           <option value="">— بدون ربط (كويز مستقل في Exam bank) —</option>
-          ${(allLecs || []).map(l => `<option value="${l.id}" ${state.currentLecture?.id === l.id ? 'selected' : ''}>${l.content_type === 'exam_bank' ? '📝 ' : ''}${l.title}</option>`).join('')}
+          ${(allLecs || []).map(l => `<option value="${esc(l.id)}" ${state.currentLecture?.id === l.id ? 'selected' : ''}>${l.content_type === 'exam_bank' ? '📝 ' : ''}${esc(l.title)}</option>`).join('')}
         </select>
 
         <hr style="border-color:var(--border); margin:12px 0;" />
@@ -1028,47 +2852,26 @@
         .select('id')
         .single();
 
-      if (error) {
-        showToast(error.message, true);
-        return null;
-      }
-
-      await loadExamBank();
+      if (error) { showToast(error.message, true); return null; }
+      await loadAllLectures();
       return newQuiz.id;
     }
 
     async function addMcq() {
       const question_text = document.getElementById('mcqQ').value.trim();
-      const options = [
-        document.getElementById('mcqOpt0').value.trim(),
-        document.getElementById('mcqOpt1').value.trim(),
-        document.getElementById('mcqOpt2').value.trim(),
-        document.getElementById('mcqOpt3').value.trim()
-      ].filter(Boolean);
+      const options = [0, 1, 2, 3].map(i => document.getElementById(`mcqOpt${i}`).value.trim()).filter(Boolean);
       const correct_option_index = Number(document.getElementById('mcqCorrect').value);
       const explanation = document.getElementById('mcqExpInput').value.trim() || null;
 
       if (!question_text || options.length < 2) return showToast('اكتب السؤال واختيارين على الأقل', true);
-
       const lecture_id = await getOrCreateQuizLectureId();
       if (!lecture_id) return;
 
-      const { error } = await db.from('mcqs').insert({
-        lecture_id,
-        question_text,
-        options,
-        correct_option_index,
-        explanation
-      });
-
+      const { error } = await db.from('mcqs').insert({ lecture_id, question_text, options, correct_option_index, explanation });
       if (error) return showToast(error.message, true);
+
       showToast('تم إضافة السؤال بنجاح! 🎉');
-      document.getElementById('mcqQ').value = '';
-      document.getElementById('mcqOpt0').value = '';
-      document.getElementById('mcqOpt1').value = '';
-      document.getElementById('mcqOpt2').value = '';
-      document.getElementById('mcqOpt3').value = '';
-      document.getElementById('mcqExpInput').value = '';
+      ['mcqQ', 'mcqOpt0', 'mcqOpt1', 'mcqOpt2', 'mcqOpt3', 'mcqExpInput'].forEach(id => document.getElementById(id).value = '');
       if (state.currentLecture?.id === lecture_id || !state.currentSubject) render();
     }
 
@@ -1108,7 +2911,7 @@
     }
 
     // =========================================================================
-    // 8. إدارة الليدرز (مخصصة لك فقط - Super Admin)
+    // 15. Super Admin Console
     // =========================================================================
     async function renderSuperAdminLeaders() {
       document.getElementById('leaderBody').innerHTML = `<p class="muted">جاري تحميل قائمة الحسابات...</p>`;
@@ -1118,24 +2921,24 @@
         .order('full_name', { ascending: true });
 
       if (error) {
-        document.getElementById('leaderBody').innerHTML = `<p style="color:var(--danger)">${error.message}</p>`;
+        document.getElementById('leaderBody').innerHTML = `<p style="color:var(--danger)">${esc(error.message)}</p>`;
         return;
       }
 
       document.getElementById('leaderBody').innerHTML = `
-        <p class="muted">كل الأسماء المسجلة على المنصة (${users.length}) — التحكم في صلاحية الليدر يظهر لك أنت فقط:</p>
-        <div style="display:flex; flex-direction:column; gap:8px; max-height:320px; overflow-y:auto;">
+        <p class="muted">كل الأسماء المسجلة على المنصة (${users.length}):</p>
+        <div style="display:flex; flex-direction:column; gap:8px; max-height:340px; overflow-y:auto;">
           ${users.map(u => `
-            <div class="space-between" style="background:var(--bg); padding:8px 12px; border-radius:10px; border:1px solid var(--border);">
+            <div class="admin-item space-between" style="margin:0;">
               <div>
                 <strong>${esc(u.full_name || 'بدون اسم')}</strong>
-                <span class="badge ${u.role === 'leader' ? 'badge-success' : ''}" style="margin-right:6px;">
+                <span class="badge ${u.role === 'leader' ? 'badge-success' : ''}" style="margin-inline-start:6px;">
                   ${u.is_super_admin ? 'سوبر ليدر' : u.role === 'leader' ? 'ليدر' : 'طالب'}
                 </span>
               </div>
               ${!u.is_super_admin ? `
                 <button class="btn-sm ${u.role === 'leader' ? 'btn-danger' : 'btn-primary'}"
-                  onclick="toggleLeaderRole('${u.id}', '${u.role === 'leader' ? 'student' : 'leader'}')">
+                  onclick="toggleLeaderRole('${esc(u.id)}', '${u.role === 'leader' ? 'student' : 'leader'}')">
                   ${u.role === 'leader' ? 'إزالة ليدر' : 'تعيين ليدر'}
                 </button>
               ` : ''}
@@ -1154,11 +2957,9 @@
       else renderSuperAdminLeaders();
     }
 
-    // =========================================================================
-    // 9. لوحة الإدارة الشاملة (Super Admin Console — بديل Supabase الكامل)
-    // =========================================================================
     function openAdminPanel() {
       if (!isSuperAdmin()) return showToast('غير مصرح لك بالدخول هنا', true);
+      stopQuizTimer();
       state.showAdmin = true;
       state.currentSubject = null;
       state.currentLecture = null;
@@ -1176,20 +2977,20 @@
       const tabs = [
         { id: 'subjects', label: '📚 المواد' },
         { id: 'lectures', label: '📖 المحاضرات والكويزات' },
-        { id: 'mcqs', label: '❓ الأسئلة (MCQs)' },
+        { id: 'mcqs', label: '❓ الأسئلة' },
         { id: 'flashcards', label: '🗂️ الفلاش كاردز' },
-        { id: 'profiles', label: '👥 المستخدمين والليدرز' },
+        { id: 'profiles', label: '👥 المستخدمين' },
         { id: 'comments', label: '💬 الكومنتات' },
         { id: 'meta', label: '⚙️ الإعدادات والكاش' }
       ];
 
       app.innerHTML = `
-        <div class="space-between" style="margin-top:10px;">
+        <div class="space-between" style="margin-top:6px;">
           <div>
-            <h2 style="margin:0;">⚙️ لوحة إدارة المنصة الكاملة</h2>
-            <p class="muted" style="margin:4px 0 0;">تحكم شامل في كل جداول Supabase من غير ما تخرج من المنصة — تظهر لك أنت فقط.</p>
+            <h1 style="margin:0; font-size:1.45rem;">⚙️ لوحة إدارة المنصة</h1>
+            <p class="muted" style="margin:3px 0 0;">تحكم شامل في كل جداول Supabase — تظهر لك أنت فقط.</p>
           </div>
-          <button onclick="goHome()">→ رجوع للمنصة</button>
+          <button class="btn-sm" onclick="goHome()">→ رجوع للمنصة</button>
         </div>
 
         <div class="tabs">
@@ -1198,18 +2999,25 @@
           `).join('')}
         </div>
 
-        <div id="adminBody">
-          <div class="card"><p class="muted" style="margin:0;">جاري التحميل...</p></div>
-        </div>
+        ${state.adminTab !== 'meta' ? `
+          <input id="adminSearchInp" value="${esc(state.adminSearch)}" placeholder="بحث سريع داخل التبويب الحالي..." oninput="state.adminSearch=this.value; filterAdminRender();" style="margin-bottom:14px;" />
+        ` : ''}
+
+        <div id="adminBody"><div class="card loading-card">جاري التحميل...</div></div>
       `;
 
       renderAdminTabContent();
     }
 
+    let adminSearchDebounce = null;
+    function filterAdminRender() {
+      clearTimeout(adminSearchDebounce);
+      adminSearchDebounce = setTimeout(() => renderAdminTabContent(), 120);
+    }
+
     async function renderAdminTabContent() {
       const body = document.getElementById('adminBody');
       if (!body) return;
-
       if (state.adminTab === 'subjects') await renderAdminSubjects(body);
       else if (state.adminTab === 'lectures') await renderAdminLectures(body);
       else if (state.adminTab === 'mcqs') await renderAdminMcqs(body);
@@ -1219,29 +3027,31 @@
       else if (state.adminTab === 'meta') await renderAdminMeta(body);
     }
 
-    // --- 9.1 المواد ---
     async function renderAdminSubjects(body) {
       const { data: items, error } = await db.from('subjects').select('*').order('order_index', { ascending: true });
       if (error) { body.innerHTML = `<div class="card"><p style="color:var(--danger)">${esc(error.message)}</p></div>`; return; }
+      window.__adminSubjectsCache = items || [];
+      const q = state.adminSearch.trim().toLowerCase();
+      const filtered = (items || []).filter(s => !q || `${s.name} ${s.code} ${s.term_label || ''}`.toLowerCase().includes(q));
 
       body.innerHTML = `
         <div class="space-between" style="margin-bottom:12px;">
-          <span class="badge">إجمالي المواد: ${items.length}</span>
+          <span class="badge">المواد المعروضة: ${filtered.length} / ${items.length}</span>
           <button class="btn-primary btn-sm" onclick="openLeaderPanel(); switchLeaderTab('sub');">+ إضافة مادة جديدة</button>
         </div>
-        ${items.map(s => `
+        ${filtered.map(s => `
           <div class="admin-item space-between">
             <div>
               <strong class="auto-dir">${esc(s.name)}</strong>
-              <span class="badge" style="margin-right:6px;">${esc(s.code)}</span>
-              <span class="badge ${s.is_deleted ? 'badge-danger' : (s.is_active ? 'badge-success' : 'badge-warn')}" style="margin-right:6px;">
+              <span class="badge" style="margin-inline-start:6px;">${esc(s.code)}</span>
+              <span class="badge ${s.is_deleted ? 'badge-danger' : (s.is_active ? 'badge-success' : 'badge-warn')}" style="margin-inline-start:6px;">
                 ${s.is_deleted ? 'محذوفة' : (s.is_active ? 'نشطة' : 'مؤرشفة')}
               </span>
               <div class="muted" style="margin-top:4px;">${esc(s.term_label || 'بدون ترم')}</div>
             </div>
             <div class="row">
-              <button class="btn-sm" onclick='openEditSubjectModal(${JSON.stringify(s).replace(/'/g, "&apos;")})'>✏️ تعديل</button>
-              <button class="btn-sm ${s.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="adminToggleSubjectDelete('${s.id}', ${!s.is_deleted})">
+              <button class="btn-sm" onclick="openEditSubjectById('${esc(s.id)}')">✏️ تعديل</button>
+              <button class="btn-sm ${s.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="adminToggleSubjectDelete('${esc(s.id)}', ${!s.is_deleted})">
                 ${s.is_deleted ? '♻️ استعادة' : '🗑️ حذف'}
               </button>
             </div>
@@ -1258,29 +3068,34 @@
       renderAdminTabContent();
     }
 
-    // --- 9.2 المحاضرات والكويزات ---
     async function renderAdminLectures(body) {
       const { data: items, error } = await db.from('lectures').select('*').order('created_at', { ascending: false });
       if (error) { body.innerHTML = `<div class="card"><p style="color:var(--danger)">${esc(error.message)}</p></div>`; return; }
+      window.__adminLecturesCache = items || [];
+      const q = state.adminSearch.trim().toLowerCase();
+      const filtered = (items || []).filter(l => {
+        const subName = state.subjects.find(s => s.id === l.subject_id)?.name || '';
+        return !q || `${l.title} ${l.content_type} ${l.uploaded_by || ''} ${subName}`.toLowerCase().includes(q);
+      });
 
       body.innerHTML = `
         <div class="space-between" style="margin-bottom:12px;">
-          <span class="badge">إجمالي المحتوى: ${items.length}</span>
+          <span class="badge">المعروض: ${filtered.length} / ${items.length}</span>
           <button class="btn-primary btn-sm" onclick="openLeaderPanel(); switchLeaderTab('lec');">+ إضافة محاضرة/كويز</button>
         </div>
-        ${items.map(l => {
+        ${filtered.map(l => {
           const subName = state.subjects.find(s => s.id === l.subject_id)?.name || '—';
           return `
             <div class="admin-item space-between">
               <div>
                 <strong class="auto-dir">${esc(l.title)}</strong>
-                <span class="badge" style="margin-right:6px;">${esc(l.content_type)}</span>
-                <span class="badge ${l.is_deleted ? 'badge-danger' : 'badge-success'}" style="margin-right:6px;">${l.is_deleted ? 'محذوفة' : 'ظاهرة'}</span>
-                <div class="muted" style="margin-top:4px;">المادة: ${esc(subName)} ${l.uploaded_by ? '· بواسطة: ' + esc(l.uploaded_by) : ''}</div>
+                <span class="badge" style="margin-inline-start:6px;">${esc(l.content_type)}</span>
+                <span class="badge ${l.is_deleted ? 'badge-danger' : 'badge-success'}" style="margin-inline-start:6px;">${l.is_deleted ? 'محذوفة' : 'ظاهرة'}</span>
+                <div class="muted" style="margin-top:4px;">المادة: ${esc(subName)}${l.uploaded_by ? ' · بواسطة: ' + esc(l.uploaded_by) : ''}</div>
               </div>
               <div class="row">
-                <button class="btn-sm" onclick='openAdminEditLectureModal(${JSON.stringify(l).replace(/'/g, "&apos;")})'>✏️ تعديل</button>
-                <button class="btn-sm ${l.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="adminToggleLectureDelete('${l.id}', ${!l.is_deleted})">
+                <button class="btn-sm" onclick="openAdminEditLectureById('${esc(l.id)}')">✏️ تعديل</button>
+                <button class="btn-sm ${l.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="adminToggleLectureDelete('${esc(l.id)}', ${!l.is_deleted})">
                   ${l.is_deleted ? '♻️ استعادة' : '🗑️ حذف'}
                 </button>
               </div>
@@ -1290,16 +3105,21 @@
       `;
     }
 
+    function openAdminEditLectureById(id) {
+      const l = (window.__adminLecturesCache || []).find(x => x.id === id);
+      if (l) openAdminEditLectureModal(l);
+    }
+
     function openAdminEditLectureModal(l) {
       openModal(`
         <div class="space-between">
           <h3 style="margin:0;">✏️ تعديل المحاضرة / الكويز</h3>
-          <button onclick="closeModal()">إغلاق</button>
+          <button class="btn-sm btn-ghost" onclick="closeModal()">إغلاق</button>
         </div>
         <div style="margin-top:12px;">
           <label>المادة</label>
           <select id="admLecSub">
-            ${state.subjects.map(s => `<option value="${s.id}" ${l.subject_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+            ${state.subjects.map(s => `<option value="${esc(s.id)}" ${l.subject_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
           </select>
           <label>النوع</label>
           <select id="admLecType">
@@ -1321,7 +3141,7 @@
           <input id="admLecBy" value="${esc(l.uploaded_by || '')}" />
           <label>ملخص سريع</label>
           <textarea id="admLecNote" rows="3">${esc(l.summary_note || '')}</textarea>
-          <button class="btn-primary" onclick="saveAdminEditLecture('${l.id}')">حفظ التعديلات</button>
+          <button class="btn-primary" onclick="saveAdminEditLecture('${esc(l.id)}')">حفظ التعديلات</button>
         </div>
       `);
     }
@@ -1341,7 +3161,7 @@
       const { error } = await db.from('lectures').update(payload).eq('id', id);
       if (error) return showToast(error.message, true);
       showToast('تم حفظ التعديلات ✅');
-      await loadExamBank();
+      await loadAllLectures();
       closeModal();
       renderAdminTabContent();
     }
@@ -1350,40 +3170,42 @@
       const { error } = await db.from('lectures').update({ is_deleted }).eq('id', id);
       if (error) return showToast(error.message, true);
       showToast(is_deleted ? 'تم حذف المحتوى' : 'تم استعادة المحتوى');
-      await loadExamBank();
+      await loadAllLectures();
       renderAdminTabContent();
     }
 
-    // --- 9.3 الأسئلة (MCQs) ---
     async function renderAdminMcqs(body) {
       const { data: lecs } = await db.from('lectures').select('id, title').order('created_at', { ascending: false });
-      let query = db.from('mcqs').select('*').order('created_at', { ascending: false }).limit(150);
+      let query = db.from('mcqs').select('*').order('created_at', { ascending: false }).limit(200);
       if (state.adminMcqFilter) query = query.eq('lecture_id', state.adminMcqFilter);
       const { data: mcqs, error } = await query;
       if (error) { body.innerHTML = `<div class="card"><p style="color:var(--danger)">${esc(error.message)}</p></div>`; return; }
+      window.__adminMcqsCache = mcqs || [];
 
       const lecMap = {};
       (lecs || []).forEach(l => lecMap[l.id] = l.title);
+      const qSearch = state.adminSearch.trim().toLowerCase();
+      const filtered = (mcqs || []).filter(q => !qSearch || `${q.question_text} ${q.explanation || ''} ${lecMap[q.lecture_id] || ''}`.toLowerCase().includes(qSearch));
 
       body.innerHTML = `
         <div class="row" style="margin-bottom:12px;">
           <select style="flex:1; margin:0;" onchange="state.adminMcqFilter=this.value; renderAdminTabContent();">
-            <option value="">— كل المحاضرات والكويزات (آخر 150 سؤال) —</option>
-            ${(lecs || []).map(l => `<option value="${l.id}" ${state.adminMcqFilter === l.id ? 'selected' : ''}>${esc(l.title)}</option>`).join('')}
+            <option value="">— كل المحاضرات والكويزات (آخر 200 سؤال) —</option>
+            ${(lecs || []).map(l => `<option value="${esc(l.id)}" ${state.adminMcqFilter === l.id ? 'selected' : ''}>${esc(l.title)}</option>`).join('')}
           </select>
           <button class="btn-primary btn-sm" onclick="openLeaderPanel(); switchLeaderTab('mcq');">+ إضافة سؤال</button>
         </div>
-        ${(mcqs || []).map(q => `
+        ${filtered.map(q => `
           <div class="admin-item">
             <div class="space-between">
               <span class="badge">${esc(lecMap[q.lecture_id] || 'كويز')}</span>
               <span class="badge ${q.is_deleted ? 'badge-danger' : 'badge-success'}">${q.is_deleted ? 'محذوف' : 'ظاهر'}</span>
             </div>
             <p class="auto-dir" style="margin:8px 0 6px; font-weight:700;">${esc(q.question_text)}</p>
-            <div class="muted">الإجابة الصحيحة رقم: ${q.correct_option_index}</div>
+            <div class="muted">الإجابة الصحيحة: ${OPT_LETTERS[q.correct_option_index] || q.correct_option_index}</div>
             <div class="row" style="margin-top:8px; justify-content:flex-end;">
-              <button class="btn-sm" onclick='openAdminEditMcqModal(${JSON.stringify(q).replace(/'/g, "&apos;")})'>✏️ تعديل السؤال</button>
-              <button class="btn-sm ${q.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="adminToggleMcqDelete('${q.id}', ${!q.is_deleted})">
+              <button class="btn-sm" onclick="openAdminEditMcqById('${esc(q.id)}')">✏️ تعديل</button>
+              <button class="btn-sm ${q.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="adminToggleMcqDelete('${esc(q.id)}', ${!q.is_deleted})">
                 ${q.is_deleted ? '♻️ استعادة' : '🗑️ حذف'}
               </button>
             </div>
@@ -1392,12 +3214,17 @@
       `;
     }
 
+    function openAdminEditMcqById(id) {
+      const q = (window.__adminMcqsCache || []).find(x => x.id === id);
+      if (q) openAdminEditMcqModal(q);
+    }
+
     function openAdminEditMcqModal(q) {
       const opts = Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]');
       openModal(`
         <div class="space-between">
           <h3 style="margin:0;">✏️ تعديل السؤال</h3>
-          <button onclick="closeModal()">إغلاق</button>
+          <button class="btn-sm btn-ghost" onclick="closeModal()">إغلاق</button>
         </div>
         <div style="margin-top:12px;">
           <label>نص السؤال</label>
@@ -1419,18 +3246,13 @@
           </select>
           <label>التوضيح (Explanation)</label>
           <textarea id="admMcqExp" rows="2">${esc(q.explanation || '')}</textarea>
-          <button class="btn-primary" onclick="saveAdminEditMcq('${q.id}')">حفظ التعديل</button>
+          <button class="btn-primary" onclick="saveAdminEditMcq('${esc(q.id)}')">حفظ التعديل</button>
         </div>
       `);
     }
 
     async function saveAdminEditMcq(id) {
-      const options = [
-        document.getElementById('admMcqOpt0').value.trim(),
-        document.getElementById('admMcqOpt1').value.trim(),
-        document.getElementById('admMcqOpt2').value.trim(),
-        document.getElementById('admMcqOpt3').value.trim()
-      ].filter(Boolean);
+      const options = [0, 1, 2, 3].map(i => document.getElementById(`admMcqOpt${i}`).value.trim()).filter(Boolean);
       const payload = {
         question_text: document.getElementById('admMcqQ').value.trim(),
         options,
@@ -1452,18 +3274,19 @@
       renderAdminTabContent();
     }
 
-    // --- 9.4 الفلاش كاردز ---
     async function renderAdminFlashcards(body) {
       const { data: lecs } = await db.from('lectures').select('id, title').eq('is_deleted', false).order('created_at', { ascending: false });
-      const { data: cards, error } = await db.from('flashcards').select('*').order('created_at', { ascending: false }).limit(100);
+      const { data: cards, error } = await db.from('flashcards').select('*').order('created_at', { ascending: false }).limit(150);
       if (error) { body.innerHTML = `<div class="card"><p style="color:var(--danger)">${esc(error.message)}</p></div>`; return; }
+      const q = state.adminSearch.trim().toLowerCase();
+      const filtered = (cards || []).filter(c => !q || `${c.front_text} ${c.back_text}`.toLowerCase().includes(q));
 
       body.innerHTML = `
         <div class="card" style="margin-bottom:14px;">
           <h4 style="margin-top:0;">+ إضافة فلاش كارد جديد</h4>
           <label>المحاضرة</label>
           <select id="admCardLec">
-            ${(lecs || []).map(l => `<option value="${l.id}">${esc(l.title)}</option>`).join('')}
+            ${(lecs || []).map(l => `<option value="${esc(l.id)}">${esc(l.title)}</option>`).join('')}
           </select>
           <label>الوجه (Front)</label>
           <input id="admCardFront" placeholder="السؤال أو المصطلح" />
@@ -1471,13 +3294,13 @@
           <textarea id="admCardBack" rows="2" placeholder="الإجابة أو الشرح"></textarea>
           <button class="btn-primary" onclick="adminAddFlashcard()">إضافة الكارت</button>
         </div>
-        ${(cards || []).map(c => `
+        ${filtered.map(c => `
           <div class="admin-item space-between">
-            <div>
+            <div style="min-width:0;">
               <strong class="auto-dir">${esc(c.front_text)}</strong>
               <div class="muted auto-dir">${esc(c.back_text)}</div>
             </div>
-            <button class="btn-sm ${c.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="adminToggleCardDelete('${c.id}', ${!c.is_deleted})">
+            <button class="btn-sm ${c.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="adminToggleCardDelete('${esc(c.id)}', ${!c.is_deleted})">
               ${c.is_deleted ? '♻️ استعادة' : '🗑️ حذف'}
             </button>
           </div>
@@ -1503,25 +3326,26 @@
       renderAdminTabContent();
     }
 
-    // --- 9.5 المستخدمين والليدرز ---
     async function renderAdminProfiles(body) {
       const { data: users, error } = await db.from('profiles').select('*').order('full_name', { ascending: true });
       if (error) { body.innerHTML = `<div class="card"><p style="color:var(--danger)">${esc(error.message)}</p></div>`; return; }
+      const q = state.adminSearch.trim().toLowerCase();
+      const filtered = (users || []).filter(u => !q || `${u.full_name || ''} ${u.role || ''} ${u.id}`.toLowerCase().includes(q));
 
       body.innerHTML = `
-        <p class="muted">إجمالي الحسابات المسجلة: <strong>${users.length}</strong></p>
-        ${users.map(u => `
+        <p class="muted">إجمالي الحسابات: <strong>${filtered.length}</strong> / ${users.length}</p>
+        ${filtered.map(u => `
           <div class="admin-item space-between">
             <div>
               <strong>${esc(u.full_name || 'بدون اسم')}</strong>
-              <span class="badge ${u.is_super_admin ? 'badge-warn' : (u.role === 'leader' ? 'badge-success' : '')}" style="margin-right:6px;">
+              <span class="badge ${u.is_super_admin ? 'badge-warn' : (u.role === 'leader' ? 'badge-success' : '')}" style="margin-inline-start:6px;">
                 ${u.is_super_admin ? 'سوبر أدمن' : (u.role === 'leader' ? 'ليدر' : 'طالب')}
               </span>
               <div class="muted" style="font-size:0.75rem; margin-top:4px;">ID: ${esc(u.id)}</div>
             </div>
             ${!u.is_super_admin ? `
               <button class="btn-sm ${u.role === 'leader' ? 'btn-danger' : 'btn-primary'}"
-                onclick="toggleLeaderRole('${u.id}', '${u.role === 'leader' ? 'student' : 'leader'}')">
+                onclick="toggleLeaderRole('${esc(u.id)}', '${u.role === 'leader' ? 'student' : 'leader'}')">
                 ${u.role === 'leader' ? 'إزالة ليدر' : 'تعيين ليدر'}
               </button>
             ` : ''}
@@ -1530,23 +3354,24 @@
       `;
     }
 
-    // --- 9.6 الكومنتات ---
     async function renderAdminComments(body) {
-      const { data: comments, error } = await db.from('comments').select('*').order('created_at', { ascending: false }).limit(100);
+      const { data: comments, error } = await db.from('comments').select('*').order('created_at', { ascending: false }).limit(150);
       if (error) { body.innerHTML = `<div class="card"><p style="color:var(--danger)">${esc(error.message)}</p></div>`; return; }
+      const q = state.adminSearch.trim().toLowerCase();
+      const filtered = (comments || []).filter(c => !q || String(c.content || '').toLowerCase().includes(q));
 
       body.innerHTML = `
-        <p class="muted">آخر ${comments.length} تعليق على المنصة:</p>
-        ${comments.map(c => `
+        <p class="muted">آخر ${filtered.length} تعليق على المنصة:</p>
+        ${filtered.map(c => `
           <div class="admin-item">
             <div class="space-between">
-              <span class="badge ${c.is_pinned ? 'badge-warn' : ''}">${c.is_pinned ? '📌 مثبت' : (c.is_anonymous ? 'مجهول' : 'عادي')}</span>
+              <span class="badge ${c.is_pinned ? 'badge-warn' : 'badge-neutral'}">${c.is_pinned ? '📌 مثبت' : (c.is_anonymous ? 'مجهول' : 'عادي')}</span>
               <span class="muted" style="font-size:0.75rem;">${new Date(c.created_at).toLocaleDateString('ar-EG')}</span>
             </div>
-            <p class="auto-dir" style="margin:8px 0;">${esc(c.content)}</p>
+            <p class="auto-dir" style="margin:8px 0; white-space:pre-line;">${esc(c.content)}</p>
             <div class="row" style="justify-content:flex-end;">
-              <button class="btn-sm" onclick="adminTogglePinComment('${c.id}', ${!c.is_pinned})">${c.is_pinned ? 'فك التثبيت' : '📌 تثبيت'}</button>
-              <button class="btn-sm btn-danger" onclick="adminDeleteComment('${c.id}')">🗑️ حذف</button>
+              <button class="btn-sm" onclick="adminTogglePinComment('${esc(c.id)}', ${!c.is_pinned})">${c.is_pinned ? 'فك التثبيت' : '📌 تثبيت'}</button>
+              <button class="btn-sm btn-danger" onclick="adminDeleteComment('${esc(c.id)}')">🗑️ حذف</button>
             </div>
           </div>
         `).join('')}
@@ -1568,7 +3393,6 @@
       renderAdminTabContent();
     }
 
-    // --- 9.7 الإعدادات والكاش ---
     async function renderAdminMeta(body) {
       const { data: meta } = await db.from('app_meta').select('*').eq('key', 'data_version').single();
       const ver = meta?.version_num || 1;
@@ -1586,10 +3410,14 @@
       const { error } = await db.from('app_meta').update({ version_num: newVer }).eq('key', 'data_version');
       if (error) return showToast(error.message, true);
       await loadSubjects(true);
+      await loadAllLectures();
       showToast(`تم تحديث data_version إلى ${newVer} ✅`);
       renderAdminTabContent();
     }
 
+    // =========================================================================
+    // 16. PDF Download / Share
+    // =========================================================================
     async function downloadOrSharePdf(url, fileName) {
       showToast('جاري تجهيز الملف...');
       try {
@@ -1598,10 +3426,7 @@
         const file = new File([blob], fileName, { type: 'application/pdf' });
 
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: fileName
-          });
+          await navigator.share({ files: [file], title: fileName });
           return;
         }
 
@@ -1614,17 +3439,20 @@
         a.remove();
         URL.revokeObjectURL(blobUrl);
         showToast('تم تحميل الملف! افتحه من التنزيلات في تطبيق الـ Note');
-      } catch (e) {
-        window.open(url, '_blank');
+      } catch {
+        window.open(url, '_blank', 'noopener,noreferrer');
       }
     }
 
-    // بدء التشغيل
+    // =========================================================================
+    // 17. Bootstrap
+    // =========================================================================
     (async () => {
+      document.getElementById('app').innerHTML = `<div class="card loading-card" style="margin-top:24px;">جاري تحميل منصة Med 24-29...</div>`;
       await initAuth();
-      await loadSubjects();
-      await loadExamBank();
-      render();
+      await Promise.all([loadSubjects(), loadAllLectures()]);
+      const routed = await handleHashRoute();
+      if (!routed) render();
     })();
   </script>
 </body>

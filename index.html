@@ -639,6 +639,27 @@
       } catch {}
       state.exams = readJson('med_exams_v1', []);
     }
+    async function syncOfflineBank() {
+      if (!navigator.onLine) return;
+      try {
+        const [mcqsRes, cardsRes] = await Promise.all([
+          db.from('mcqs').select('*').eq('is_deleted', false),
+          db.from('flashcards').select('*').eq('is_deleted', false)
+        ]);
+        if (!mcqsRes.error && mcqsRes.data) {
+          localStorage.setItem('med_mcqs_cache', JSON.stringify(mcqsRes.data));
+        }
+        if (!cardsRes.error && cardsRes.data) {
+          localStorage.setItem('med_cards_cache', JSON.stringify(cardsRes.data));
+        }
+      } catch {}
+    }
+    function getCachedMcqs(lectureId) {
+      return readJson('med_mcqs_cache', []).filter((m) => m.lecture_id === lectureId);
+    }
+    function getCachedCards(lectureId) {
+      return readJson('med_cards_cache', []).filter((c) => c.lecture_id === lectureId);
+    }
 
     function handleGlobalSearch(raw) {
       const q = String(raw || '').trim().toLowerCase();
@@ -1021,8 +1042,8 @@
       if (state.currentLecture?.id !== l.id) return;
 
       const comments = commentsRes.status === 'fulfilled' ? (commentsRes.value.data || []) : [];
-      const mcqs = mcqsRes.status === 'fulfilled' ? (mcqsRes.value.data || []) : [];
-      const cards = cardsRes.status === 'fulfilled' ? (cardsRes.value.data || []) : [];
+      let mcqs = mcqsRes.status === 'fulfilled' && mcqsRes.value.data ? mcqsRes.value.data : getCachedMcqs(l.id);
+      let cards = cardsRes.status === 'fulfilled' && cardsRes.value.data ? cardsRes.value.data : getCachedCards(l.id);
       activeLectureCache = { id: l.id, mcqs, cards };
 
       const pdfUrl = safeUrl(l.pdf_url), backupUrl = safeUrl(l.backup_url), videoUrl = safeUrl(l.video_url);
@@ -1103,8 +1124,15 @@
     function requireLoginForQuiz() { showToast('سجّل دخولك أولاً', true); openAuthModal(); }
     async function openExamBankItem(lecId) {
       if (!state.user) return requireLoginForQuiz();
-      const { data: mcqs, error } = await db.from('mcqs').select('*').eq('lecture_id', lecId).eq('is_deleted', false);
-      if (error || !mcqs?.length) return showToast(error ? error.message : 'لا توجد أسئلة', true);
+      let mcqs = [];
+      if (navigator.onLine) {
+        try {
+          const { data, error } = await db.from('mcqs').select('*').eq('lecture_id', lecId).eq('is_deleted', false);
+          if (!error && data?.length) mcqs = data;
+        } catch {}
+      }
+      if (!mcqs.length) mcqs = getCachedMcqs(lecId);
+      if (!mcqs.length) return showToast('لا توجد أسئلة (افتح المنصة بنت مرة لمزامنة الكاش)', true);
       const quizObj = state.examBank.find(q => q.id === lecId) || state.allLectures.find(q => q.id === lecId);
       if (quizObj) recordLastActivity(quizObj);
       setUrlHash('quiz', lecId);
@@ -1457,7 +1485,7 @@
     (async () => {
       document.getElementById('app').innerHTML = `<div class="card loading-card" style="margin-top:24px;">Med 24-29...</div>`;
       await initAuth();
-      await Promise.all([loadSubjects(), loadAllLectures(), loadExams()]);
+      await Promise.all([loadSubjects(), loadAllLectures(), loadExams(), syncOfflineBank()]);
       if (!(await handleHashRoute())) render();
     })();
   </script>

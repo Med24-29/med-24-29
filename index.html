@@ -273,7 +273,7 @@
 
       <div class="global-search-wrap" id="globalSearchWrap">
         <span class="search-icon" aria-hidden="true">🔍</span>
-        <input id="globalSearchInput" class="global-search-input" type="search" autocomplete="off" placeholder="بحث..." oninput="handleGlobalSearch(this.value)" onfocus="handleGlobalSearch(this.value)" />
+        <input id="globalSearchInput" class="global-search-input" type="search" autocomplete="off" placeholder="بحث..." oninput="clearTimeout(window.__searchT); window.__searchT=setTimeout(()=>handleGlobalSearch(this.value),180)" onfocus="handleGlobalSearch(this.value)" />
         <span class="search-kbd" aria-hidden="true">/</span>
         <div id="searchDropdown" class="search-dropdown hidden"></div>
       </div>
@@ -324,6 +324,77 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_I2nWW8Gi3u0FsfZEEe6kUQ_Gc3eO1rV';
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    // ================= IndexedDB للكاش الكبير =================
+    const IDB_NAME = 'med_24_29_db';
+    const IDB_STORE = 'kv';
+    let idbPromise = null;
+    let memMcqsCache = [];
+    let memCardsCache = [];
+
+    function getIDB() {
+      if (idbPromise) return idbPromise;
+      idbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      return idbPromise;
+    }
+    async function idbSet(key, val) {
+      try {
+        const database = await getIDB();
+        return new Promise((res, rej) => {
+          const tx = database.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(val, key);
+          tx.oncomplete = () => res(true);
+          tx.onerror = () => rej(tx.error);
+        });
+      } catch { return false; }
+    }
+    async function idbGet(key, fallback = null) {
+      try {
+        const database = await getIDB();
+        return new Promise((res) => {
+          const tx = database.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(key);
+          req.onsuccess = () => res(req.result !== undefined ? req.result : fallback);
+          req.onerror = () => res(fallback);
+        });
+      } catch { return fallback; }
+    }
+
+    // ================= Sync Queue للأوفلاين =================
+    function getSyncQueue() { return readJson('med_sync_queue', []); }
+    function enqueueSync(action) {
+      const q = getSyncQueue();
+      q.push({ ...action, ts: Date.now() });
+      localStorage.setItem('med_sync_queue', JSON.stringify(q));
+    }
+    async function processSyncQueue() {
+      if (!navigator.onLine || !state.user) return;
+      const q = getSyncQueue();
+      if (!q.length) return;
+      const remaining = [];
+      for (const item of q) {
+        try {
+          if (item.type === 'progress_add') {
+            await db.from('student_progress').upsert({ user_id: state.user.id, lecture_id: item.lecture_id, is_completed: true });
+          } else if (item.type === 'progress_del') {
+            await db.from('student_progress').delete().eq('user_id', state.user.id).eq('lecture_id', item.lecture_id);
+          } else if (item.type === 'wrong_upsert') {
+            await db.from('wrong_answers').upsert({ ...item.payload, user_id: state.user.id }, { onConflict: 'user_id,q_key' });
+          } else if (item.type === 'wrong_del') {
+            await db.from('wrong_answers').delete().eq('user_id', state.user.id).eq('q_key', item.q_key);
+          } else if (item.type === 'wrong_clear') {
+            await db.from('wrong_answers').delete().eq('user_id', state.user.id);
+          }
+        } catch { remaining.push(item); }
+      }
+      localStorage.setItem('med_sync_queue', JSON.stringify(remaining));
+      if (q.length > remaining.length) showToast('تمت مزامنة تقدمك الأوفلاين ✓');
+    }
+
     const CONTENT_TYPES = [
       { id: 'lecture', label: '📖 محاضرات' },
       { id: 'files', label: '📂 ملفات' },
@@ -370,7 +441,10 @@
     const isSuperAdmin = () => state.profile?.is_super_admin === true;
 
     applyTheme(state.theme);
-    window.addEventListener('online', () => document.getElementById('offlineBadge').classList.add('hidden'));
+    window.addEventListener('online', () => {
+      document.getElementById('offlineBadge').classList.add('hidden');
+      processSyncQueue();
+    });
     window.addEventListener('offline', () => document.getElementById('offlineBadge').classList.remove('hidden'));
     if (!navigator.onLine) document.getElementById('offlineBadge').classList.remove('hidden');
 
@@ -480,36 +554,75 @@
       localStorage.setItem('med_last_activity', JSON.stringify(state.lastActivity));
     }
 
+    // ================= بنك غلطاتي مع مزامنة Supabase =================
     function wrongBankKey() { return `med_wrong_answers_${state.user?.id || 'guest'}`; }
     function getWrongAnswers() { return readJson(wrongBankKey(), []); }
     function saveWrongAnswers(list) { localStorage.setItem(wrongBankKey(), JSON.stringify(list)); }
+
+    async function syncWrongAnswers() {
+      if (!navigator.onLine || !state.user) return;
+      try {
+        const { data, error } = await db.from('wrong_answers').select('*').eq('user_id', state.user.id).order('last_wrong_at', { ascending: false });
+        if (!error && data) {
+          const mapped = data.map(row => ({
+            key: row.q_key, id: row.q_key, lecture_id: row.lecture_id, quiz_title: row.quiz_title,
+            question_text: row.question_text,
+            options: Array.isArray(row.options) ? row.options : JSON.parse(row.options || '[]'),
+            correct_option_index: row.correct_option_index,
+            explanation: row.explanation, wrong_count: row.wrong_count, last_wrong_at: row.last_wrong_at
+          }));
+          saveWrongAnswers(mapped);
+        }
+      } catch {}
+    }
+
     function addWrongAnswer(q, quizTitle) {
       const list = getWrongAnswers();
-      const qKey = q.id || `txt:${String(q.question_text || '').slice(0, 80)}`;
+      const qKey = String(q.id || `txt:${String(q.question_text || '').slice(0, 80)}`);
       const existing = list.find(item => item.key === qKey);
+      const opts = Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]');
+      const now = Date.now();
+      let payload;
       if (existing) {
         existing.wrong_count = (existing.wrong_count || 1) + 1;
-        existing.last_wrong_at = Date.now();
+        existing.last_wrong_at = now;
         existing.quiz_title = quizTitle || existing.quiz_title;
+        payload = { q_key: qKey, lecture_id: existing.lecture_id, quiz_title: existing.quiz_title, question_text: existing.question_text, options: existing.options, correct_option_index: existing.correct_option_index, explanation: existing.explanation, wrong_count: existing.wrong_count, last_wrong_at: now };
       } else {
-        list.unshift({
-          key: qKey, id: q.id || qKey, lecture_id: q.lecture_id || null, quiz_title: quizTitle || 'كويز',
-          question_text: q.question_text,
-          options: Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]'),
-          correct_option_index: q.correct_option_index,
-          explanation: q.explanation || null,
-          wrong_count: 1, last_wrong_at: Date.now()
-        });
+        const item = {
+          key: qKey, id: qKey, lecture_id: q.lecture_id || null, quiz_title: quizTitle || 'كويز',
+          question_text: q.question_text, options: opts, correct_option_index: q.correct_option_index,
+          explanation: q.explanation || null, wrong_count: 1, last_wrong_at: now
+        };
+        list.unshift(item);
+        payload = { q_key: qKey, lecture_id: item.lecture_id, quiz_title: item.quiz_title, question_text: item.question_text, options: item.options, correct_option_index: item.correct_option_index, explanation: item.explanation, wrong_count: 1, last_wrong_at: now };
       }
       saveWrongAnswers(list.slice(0, 300));
+      if (state.user) {
+        if (navigator.onLine) db.from('wrong_answers').upsert({ ...payload, user_id: state.user.id }, { onConflict: 'user_id,q_key' }).catch(() => enqueueSync({ type: 'wrong_upsert', payload }));
+        else enqueueSync({ type: 'wrong_upsert', payload });
+      }
     }
-    function removeWrongAnswerByKey(qKey) { saveWrongAnswers(getWrongAnswers().filter(item => item.key !== qKey && item.id !== qKey)); }
+
+    function removeWrongAnswerByKey(qKey) {
+      saveWrongAnswers(getWrongAnswers().filter(item => item.key !== qKey && item.id !== qKey));
+      if (state.user) {
+        if (navigator.onLine) db.from('wrong_answers').delete().eq('user_id', state.user.id).eq('q_key', qKey).catch(() => enqueueSync({ type: 'wrong_del', q_key: qKey }));
+        else enqueueSync({ type: 'wrong_del', q_key: qKey });
+      }
+    }
+
     function clearAllWrongAnswers() {
       if (!confirm('متأكد من مسح كل الأسئلة من بنك غلطاتي؟')) return;
       saveWrongAnswers([]);
+      if (state.user) {
+        if (navigator.onLine) db.from('wrong_answers').delete().eq('user_id', state.user.id).catch(() => enqueueSync({ type: 'wrong_clear' }));
+        else enqueueSync({ type: 'wrong_clear' });
+      }
       render();
     }
 
+    // ================= Auth =================
     async function initAuth() {
       try {
         const { data: { session } } = await db.auth.getSession();
@@ -543,10 +656,7 @@
       if (!isSuperAdmin()) return;
       try {
         const { data, error } = await db.rpc('get_users_count');
-        if (!error && data !== null && data !== undefined) {
-          state.usersCount = Number(data);
-          return;
-        }
+        if (!error && data !== null && data !== undefined) { state.usersCount = Number(data); return; }
       } catch {}
       try {
         const { count, error } = await db.from('profiles').select('*', { count: 'exact', head: true });
@@ -587,7 +697,7 @@
       if (!email || !password) return showToast('أدخل البريد الإلكتروني وكلمة المرور', true);
       const { data, error } = await db.auth.signInWithPassword({ email, password });
       if (error) return showToast(error.message, true);
-      state.user = data.user; await loadProfile(); updateAuthUI(); closeModal(); render();
+      state.user = data.user; await loadProfile(); await syncWrongAnswers(); updateAuthUI(); closeModal(); render();
     }
     async function doSignup() {
       const full_name = document.getElementById('authName').value.trim() || 'طالب';
@@ -601,10 +711,12 @@
     async function logout() {
       stopQuizTimer(); await db.auth.signOut();
       localStorage.removeItem('med_profile_cache');
+      localStorage.removeItem('med_active_quiz_resume');
       state.user = null; state.profile = null; state.usersCount = 0; state.showAdmin = false; state.activeQuiz = null;
       updateAuthUI(); render();
     }
 
+    // ================= Data Loaders (data_version + IndexedDB) =================
     async function loadSubjects(force = false) {
       try {
         const { data: meta } = await db.from('app_meta').select('version_num').eq('key', 'data_version').single();
@@ -623,29 +735,37 @@
         if (cached) state.subjects = cached;
       }
     }
-    async function loadAllLectures() {
+    async function loadAllLectures(force = false) {
       try {
-        const { data, error } = await db.from('lectures').select('*').eq('is_deleted', false).order('created_at', { ascending: true });
-        if (!error && data) {
-          state.allLectures = data;
-          state.examBank = data.filter(l => l.content_type === 'exam_bank').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-          localStorage.setItem('med_lectures_cache', JSON.stringify(data));
-          if (state.currentSubject) state.lectures = data.filter(l => l.subject_id === state.currentSubject.id);
-          return;
+        const cached = await idbGet('med_lectures_cache', readJson('med_lectures_cache', []));
+        if (navigator.onLine) {
+          const { data: meta } = await db.from('app_meta').select('version_num').eq('key', 'data_version').single();
+          const remoteVer = meta?.version_num || 1;
+          const cachedVer = Number(localStorage.getItem('med_lectures_ver') || 0);
+          if (!force && cached?.length && remoteVer === cachedVer) {
+            state.allLectures = cached;
+            state.examBank = cached.filter(l => l.content_type === 'exam_bank').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            if (state.currentSubject) state.lectures = cached.filter(l => l.subject_id === state.currentSubject.id);
+            return;
+          }
+          const { data, error } = await db.from('lectures').select('*').eq('is_deleted', false).order('created_at', { ascending: true });
+          if (!error && data) {
+            state.allLectures = data;
+            state.examBank = data.filter(l => l.content_type === 'exam_bank').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            await idbSet('med_lectures_cache', data);
+            localStorage.setItem('med_lectures_ver', String(remoteVer));
+            if (state.currentSubject) state.lectures = data.filter(l => l.subject_id === state.currentSubject.id);
+            return;
+          }
         }
+        state.allLectures = cached || [];
+        state.examBank = state.allLectures.filter(l => l.content_type === 'exam_bank').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
       } catch {}
-      const cached = readJson('med_lectures_cache', []);
-      state.allLectures = cached;
-      state.examBank = cached.filter(l => l.content_type === 'exam_bank').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     }
     async function loadExams() {
       try {
         const { data, error } = await db.from('exams').select('*').order('date', { ascending: true });
-        if (!error && data) {
-          state.exams = data;
-          localStorage.setItem('med_exams_v1', JSON.stringify(data));
-          return;
-        }
+        if (!error && data) { state.exams = data; localStorage.setItem('med_exams_v1', JSON.stringify(data)); return; }
       } catch {}
       state.exams = readJson('med_exams_v1', []);
     }
@@ -656,21 +776,14 @@
           db.from('mcqs').select('*').eq('is_deleted', false),
           db.from('flashcards').select('*').eq('is_deleted', false)
         ]);
-        if (!mcqsRes.error && mcqsRes.data) {
-          localStorage.setItem('med_mcqs_cache', JSON.stringify(mcqsRes.data));
-        }
-        if (!cardsRes.error && cardsRes.data) {
-          localStorage.setItem('med_cards_cache', JSON.stringify(cardsRes.data));
-        }
+        if (!mcqsRes.error && mcqsRes.data) { memMcqsCache = mcqsRes.data; await idbSet('med_mcqs_cache', mcqsRes.data); }
+        if (!cardsRes.error && cardsRes.data) { memCardsCache = cardsRes.data; await idbSet('med_cards_cache', cardsRes.data); }
       } catch {}
     }
-    function getCachedMcqs(lectureId) {
-      return readJson('med_mcqs_cache', []).filter((m) => m.lecture_id === lectureId);
-    }
-    function getCachedCards(lectureId) {
-      return readJson('med_cards_cache', []).filter((c) => c.lecture_id === lectureId);
-    }
+    function getCachedMcqs(lectureId) { return memMcqsCache.filter(m => m.lecture_id === lectureId); }
+    function getCachedCards(lectureId) { return memCardsCache.filter(c => c.lecture_id === lectureId); }
 
+    // ================= Global Search =================
     function handleGlobalSearch(raw) {
       const q = String(raw || '').trim().toLowerCase();
       state.searchQuery = q;
@@ -725,6 +838,7 @@
       }
     });
 
+    // ================= Navigation =================
     function goHome() {
       stopQuizTimer(); state.showAdmin = false; state.currentSubject = null; state.currentLecture = null; state.activeQuiz = null;
       setUrlHash(null, null); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -736,16 +850,6 @@
       if (tabType) state.currentType = tabType;
       else { const first = CONTENT_TYPES.find(t => state.lectures.some(l => l.content_type === t.id)); state.currentType = first ? first.id : 'lecture'; }
       setUrlHash('subject', subject.id); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
-      if (navigator.onLine) {
-        try {
-          const { data } = await db.from('lectures').select('*').eq('subject_id', subject.id).eq('is_deleted', false).order('created_at', { ascending: true });
-          if (data && state.currentSubject?.id === subject.id && !state.currentLecture && !state.activeQuiz) {
-            state.lectures = data;
-            state.allLectures = [...state.allLectures.filter(l => l.subject_id !== subject.id), ...data];
-            render();
-          }
-        } catch {}
-      }
     }
     function openLectureById(id) {
       const lec = state.allLectures.find(l => l.id === id) || state.lectures.find(l => l.id === id);
@@ -786,6 +890,7 @@
       renderHomeView(app);
     }
 
+    // ================= Exams Countdown =================
     function openExamsModal() {
       if (!isLeader()) return showToast('تعديل المواعيد لليدرز فقط', true);
       const sorted = [...state.exams].sort((a, b) => a.date.localeCompare(b.date));
@@ -835,6 +940,7 @@
       if (!state.currentSubject && !state.currentLecture && !state.activeQuiz && !state.showAdmin) render();
     }
 
+    // ================= Home View =================
     function renderHomeView(app) {
       const filtered = state.subjects.filter(s => state.showArchive ? !s.is_active : s.is_active);
       const totalActiveItems = state.allLectures.filter(l => l.content_type !== 'exam_bank').length;
@@ -844,6 +950,7 @@
       const wrongList = state.user ? getWrongAnswers() : [];
       const upcomingExams = [...state.exams].sort((a, b) => a.date.localeCompare(b.date));
       const last = state.lastActivity && state.allLectures.some(l => l.id === state.lastActivity.id) ? state.lastActivity : null;
+      const savedQuiz = readJson('med_active_quiz_resume', null);
 
       app.innerHTML = `
         <section class="hero-strip">
@@ -873,6 +980,19 @@
             `}
           </div>
         </section>
+
+        ${savedQuiz && !savedQuiz.finished ? `
+          <div class="continue-banner" style="border-color:var(--warn);">
+            <div style="min-width:0;">
+              <div class="muted" style="font-size:0.78rem; color:var(--warn);">كويز لم يكتمل</div>
+              <div style="font-weight:800; font-size:0.98rem;" class="auto-dir">${esc(savedQuiz.title)} (${Object.keys(savedQuiz.answers || {}).length} / ${savedQuiz.questions?.length || 0})</div>
+            </div>
+            <div class="row">
+              <button class="btn-sm btn-ghost" onclick="discardSavedQuiz()">تجاهل</button>
+              <button class="btn-warn btn-sm" onclick="resumeSavedQuiz()">استكمال الكويز ←</button>
+            </div>
+          </div>
+        ` : ''}
 
         ${last ? `
           <div class="continue-banner">
@@ -978,6 +1098,7 @@
       `;
     }
 
+    // ================= Subject & Lecture Views (عرض فوري) =================
     function renderSubjectView(app) {
       const s = state.currentSubject;
       const list = state.lectures.filter(l => l.content_type === state.currentType);
@@ -1041,8 +1162,58 @@
     async function renderLectureView(app) {
       const l = state.currentLecture;
       const done = state.completedSet.has(l.id);
-      const scrollY = window.scrollY;
-      app.innerHTML = `<div class="card loading-card">جاري التحميل...</div>`;
+      const pdfUrl = safeUrl(l.pdf_url), backupUrl = safeUrl(l.backup_url), videoUrl = safeUrl(l.video_url);
+
+      // عرض فوري من الكاش بدون شاشة انتظار
+      activeLectureCache = { id: l.id, mcqs: getCachedMcqs(l.id), cards: getCachedCards(l.id) };
+
+      const draw = (comments = []) => {
+        const mcqs = activeLectureCache.mcqs, cards = activeLectureCache.cards;
+        app.innerHTML = `
+          <div class="space-between">
+            <button class="btn-sm" onclick="state.currentLecture=null; setUrlHash('subject', '${esc(state.currentSubject?.id || '')}'); render();">→ ${esc(state.currentSubject?.name || 'رجوع')}</button>
+            <div class="row">
+              <button class="btn-sm" onclick="copyDeepLink('lecture', '${esc(l.id)}')">🔗</button>
+              <button class="btn-sm ${done ? 'btn-success' : 'btn-primary'}" onclick="toggleComplete('${esc(l.id)}')">${done ? '✓ مكتملة' : 'تم'}</button>
+            </div>
+          </div>
+          <article class="card" style="margin-top:14px; padding:20px;">
+            <div class="space-between" style="align-items:flex-start;">
+              <div style="min-width:0;">
+                <div class="row" style="gap:6px; margin-bottom:8px;">
+                  <span class="badge badge-neutral">${esc(CONTENT_TYPE_LABEL[l.content_type] || l.content_type)}</span>
+                  ${isNewItem(l.created_at) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
+                  ${isHighYield(l) ? `<span class="badge badge-hy">⭐</span>` : ''}
+                </div>
+                <h1 class="auto-dir" style="margin:0; font-size:1.4rem;">${esc(l.title)}</h1>
+              </div>
+              ${isLeader() ? `<button class="btn-sm btn-danger" onclick="deleteLectureById('${esc(l.id)}', true)">🗑️</button>` : ''}
+            </div>
+            ${l.summary_note ? `<div style="margin-top:14px; padding:12px 14px; background:var(--surface-inset); border:1px solid var(--border); border-radius:var(--radius-sm);" class="auto-dir">${esc(l.summary_note)}</div>` : ''}
+            <div class="row" style="margin-top:16px;">
+              ${pdfUrl ? `<a class="btn btn-primary" href="${esc(pdfUrl)}" target="_blank" rel="noopener noreferrer">📄 PDF</a><button class="btn" onclick="downloadLecturePdf('${esc(l.id)}')">📥 تحميل</button>` : ''}
+              ${backupUrl ? `<a class="btn" href="${esc(backupUrl)}" target="_blank" rel="noopener noreferrer">🔗 بديل</a>` : ''}
+              ${videoUrl ? `<a class="btn" href="${esc(videoUrl)}" target="_blank" rel="noopener noreferrer">🎥 فيديو</a>` : ''}
+              ${mcqs.length > 0 ? `<button class="btn-success" onclick="${state.user ? 'launchActiveLectureQuiz()' : 'requireLoginForQuiz()'}">${state.user ? '📝' : '🔒'} كويز (${mcqs.length})</button>` : ''}
+              ${cards.length > 0 ? `<button onclick="launchActiveLectureFlashcards()">🗂️ كروت (${cards.length})</button>` : ''}
+            </div>
+          </article>
+          <section class="card" style="margin-top:14px; padding:20px;">
+            <h2 style="margin:0 0 10px; font-size:1.05rem;">💬 التعليقات (${comments.length})</h2>
+            <textarea id="commentInput" rows="2" placeholder="اكتب تعليقاً..." onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter') postComment('${esc(l.id)}')"></textarea>
+            <div class="space-between">
+              <label style="display:flex; align-items:center; gap:7px; cursor:pointer; color:var(--muted);"><input id="anonCheck" type="checkbox" style="width:auto; margin:0;" /><span>مجهول</span></label>
+              <button class="btn-primary btn-sm" onclick="postComment('${esc(l.id)}')">إرسال</button>
+            </div>
+            <div id="lectureCommentsList" style="margin-top:14px; display:flex; flex-direction:column; gap:10px;">
+              ${comments.map(c => `<div class="comment-item ${c.is_pinned ? 'pinned' : ''}"><div class="space-between"><strong style="font-size:0.86rem; color:${c.is_anonymous ? 'var(--warn)' : 'var(--primary)'};">${c.is_pinned ? '📌 ' : ''}${esc(c.display_name || 'طالب')}</strong><span class="muted" style="font-size:0.75rem;">${c.created_at ? new Date(c.created_at).toLocaleDateString('ar-EG') : ''}</span></div><p class="auto-dir" style="margin:6px 0 0; white-space:pre-line; font-size:0.92rem;">${esc(c.content)}</p></div>`).join('')}
+            </div>
+          </section>
+        `;
+      };
+
+      draw([]);
+      if (!navigator.onLine) return;
 
       const [commentsRes, mcqsRes, cardsRes] = await Promise.allSettled([
         db.from('public_comments_view').select('*').eq('lecture_id', l.id).order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
@@ -1052,54 +1223,9 @@
       if (state.currentLecture?.id !== l.id) return;
 
       const comments = commentsRes.status === 'fulfilled' ? (commentsRes.value.data || []) : [];
-      let mcqs = mcqsRes.status === 'fulfilled' && mcqsRes.value.data ? mcqsRes.value.data : getCachedMcqs(l.id);
-      let cards = cardsRes.status === 'fulfilled' && cardsRes.value.data ? cardsRes.value.data : getCachedCards(l.id);
-      activeLectureCache = { id: l.id, mcqs, cards };
-
-      const pdfUrl = safeUrl(l.pdf_url), backupUrl = safeUrl(l.backup_url), videoUrl = safeUrl(l.video_url);
-
-      app.innerHTML = `
-        <div class="space-between">
-          <button class="btn-sm" onclick="state.currentLecture=null; setUrlHash('subject', '${esc(state.currentSubject?.id || '')}'); render();">→ ${esc(state.currentSubject?.name || 'رجوع')}</button>
-          <div class="row">
-            <button class="btn-sm" onclick="copyDeepLink('lecture', '${esc(l.id)}')">🔗</button>
-            <button class="btn-sm ${done ? 'btn-success' : 'btn-primary'}" onclick="toggleComplete('${esc(l.id)}')">${done ? '✓ مكتملة' : 'تم'}</button>
-          </div>
-        </div>
-        <article class="card" style="margin-top:14px; padding:20px;">
-          <div class="space-between" style="align-items:flex-start;">
-            <div style="min-width:0;">
-              <div class="row" style="gap:6px; margin-bottom:8px;">
-                <span class="badge badge-neutral">${esc(CONTENT_TYPE_LABEL[l.content_type] || l.content_type)}</span>
-                ${isNewItem(l.created_at) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
-                ${isHighYield(l) ? `<span class="badge badge-hy">⭐</span>` : ''}
-              </div>
-              <h1 class="auto-dir" style="margin:0; font-size:1.4rem;">${esc(l.title)}</h1>
-            </div>
-            ${isLeader() ? `<button class="btn-sm btn-danger" onclick="deleteLectureById('${esc(l.id)}', true)">🗑️</button>` : ''}
-          </div>
-          ${l.summary_note ? `<div style="margin-top:14px; padding:12px 14px; background:var(--surface-inset); border:1px solid var(--border); border-radius:var(--radius-sm);" class="auto-dir">${esc(l.summary_note)}</div>` : ''}
-          <div class="row" style="margin-top:16px;">
-            ${pdfUrl ? `<a class="btn btn-primary" href="${esc(pdfUrl)}" target="_blank" rel="noopener noreferrer">📄 PDF</a><button class="btn" onclick="downloadLecturePdf('${esc(l.id)}')">📥 تحميل</button>` : ''}
-            ${backupUrl ? `<a class="btn" href="${esc(backupUrl)}" target="_blank" rel="noopener noreferrer">🔗 بديل</a>` : ''}
-            ${videoUrl ? `<a class="btn" href="${esc(videoUrl)}" target="_blank" rel="noopener noreferrer">🎥 فيديو</a>` : ''}
-            ${mcqs.length > 0 ? `<button class="btn-success" onclick="${state.user ? 'launchActiveLectureQuiz()' : 'requireLoginForQuiz()'}">${state.user ? '📝' : '🔒'} كويز (${mcqs.length})</button>` : ''}
-            ${cards.length > 0 ? `<button onclick="launchActiveLectureFlashcards()">🗂️ كروت (${cards.length})</button>` : ''}
-          </div>
-        </article>
-        <section class="card" style="margin-top:14px; padding:20px;">
-          <h2 style="margin:0 0 10px; font-size:1.05rem;">💬 التعليقات (${comments.length})</h2>
-          <textarea id="commentInput" rows="2" placeholder="اكتب تعليقاً..." onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter') postComment('${esc(l.id)}')"></textarea>
-          <div class="space-between">
-            <label style="display:flex; align-items:center; gap:7px; cursor:pointer; color:var(--muted);"><input id="anonCheck" type="checkbox" style="width:auto; margin:0;" /><span>مجهول</span></label>
-            <button class="btn-primary btn-sm" onclick="postComment('${esc(l.id)}')">إرسال</button>
-          </div>
-          <div style="margin-top:14px; display:flex; flex-direction:column; gap:10px;">
-            ${comments.map(c => `<div class="comment-item ${c.is_pinned ? 'pinned' : ''}"><div class="space-between"><strong style="font-size:0.86rem; color:${c.is_anonymous ? 'var(--warn)' : 'var(--primary)'};">${c.is_pinned ? '📌 ' : ''}${esc(c.display_name || 'طالب')}</strong><span class="muted" style="font-size:0.75rem;">${c.created_at ? new Date(c.created_at).toLocaleDateString('ar-EG') : ''}</span></div><p class="auto-dir" style="margin:6px 0 0; white-space:pre-line; font-size:0.92rem;">${esc(c.content)}</p></div>`).join('')}
-          </div>
-        </section>
-      `;
-      if (scrollY > 0) window.scrollTo({ top: scrollY });
+      if (mcqsRes.status === 'fulfilled' && mcqsRes.value.data) activeLectureCache.mcqs = mcqsRes.value.data;
+      if (cardsRes.status === 'fulfilled' && cardsRes.value.data) activeLectureCache.cards = cardsRes.value.data;
+      draw(comments);
     }
 
     function downloadLecturePdf(lecId) {
@@ -1108,14 +1234,20 @@
       downloadOrSharePdf(url, `${l.title || 'lecture'}.pdf`);
     }
     function launchActiveLectureQuiz() { if (activeLectureCache.mcqs.length) openQuizLauncher(activeLectureCache.mcqs, state.currentLecture?.title || 'كويز', state.currentLecture?.id || null); }
-    function launchActiveLectureFlashcards() { if (activeLectureCache.cards.length) startFlashcards(activeLectureCache.cards, state.currentLecture?.title || 'كروت'); }
+    function launchActiveLectureFlashcards() { if (activeLectureCache.cards.length) startFlashcards(activeLectureCache.cards); }
     async function toggleComplete(lecId, silentRender = false) {
       if (state.completedSet.has(lecId)) {
         state.completedSet.delete(lecId);
-        if (state.user) await db.from('student_progress').delete().eq('user_id', state.user.id).eq('lecture_id', lecId);
+        if (state.user) {
+          if (navigator.onLine) db.from('student_progress').delete().eq('user_id', state.user.id).eq('lecture_id', lecId).catch(() => enqueueSync({ type: 'progress_del', lecture_id: lecId }));
+          else enqueueSync({ type: 'progress_del', lecture_id: lecId });
+        }
       } else {
         state.completedSet.add(lecId); recordStudyAction(1);
-        if (state.user) await db.from('student_progress').upsert({ user_id: state.user.id, lecture_id: lecId, is_completed: true });
+        if (state.user) {
+          if (navigator.onLine) db.from('student_progress').upsert({ user_id: state.user.id, lecture_id: lecId, is_completed: true }).catch(() => enqueueSync({ type: 'progress_add', lecture_id: lecId }));
+          else enqueueSync({ type: 'progress_add', lecture_id: lecId });
+        }
       }
       localStorage.setItem('med_completed_lectures', JSON.stringify([...state.completedSet]));
       if (!silentRender) render();
@@ -1130,6 +1262,7 @@
       render();
     }
 
+    // ================= Quiz Engine + Resume Quiz =================
     let pendingQuizPayload = null;
     function requireLoginForQuiz() { showToast('سجّل دخولك أولاً', true); openAuthModal(); }
     async function openExamBankItem(lecId) {
@@ -1169,7 +1302,7 @@
           <label for="quizMinutesInput">الدقائق</label>
           <input id="quizMinutesInput" type="number" min="1" max="180" value="${Math.max(2, questions.length)}" style="margin-bottom:0;" />
         </div>
-        <label style="display:flex; align-items:center; gap:7px; cursor:pointer; margin-bottom:14px;"><input id="quizShuffleCheck" type="checkbox" style="width:auto; margin:0;" /><span>عشوائي</span></label>
+        <label style="display:flex; align-items:center; gap:7px; cursor:pointer; margin-bottom:14px;"><input id="quizShuffleCheck" type="checkbox" style="width:auto; margin:0;" /><span>ترتيب الأسئلة عشوائياً</span></label>
         <div class="row" style="justify-content:flex-end;">
           <button class="btn-ghost" onclick="closeModal()">إلغاء</button>
           <button class="btn-primary" onclick="confirmStartQuiz()">ابدأ ←</button>
@@ -1195,10 +1328,32 @@
       pendingQuizPayload = null; closeModal();
       startQuiz(qs, title, { mode, lectureId, isWrongBank, timeLimitSec: mode === 'exam' ? mins * 60 : null });
     }
+    function saveActiveQuizProgress() {
+      if (!state.activeQuiz || state.activeQuiz.finished) { localStorage.removeItem('med_active_quiz_resume'); return; }
+      try { localStorage.setItem('med_active_quiz_resume', JSON.stringify(state.activeQuiz)); } catch {}
+    }
+    function resumeSavedQuiz() {
+      const saved = readJson('med_active_quiz_resume', null);
+      if (!saved) return;
+      stopQuizTimer();
+      state.activeQuiz = saved;
+      if (saved.mode === 'exam' && saved.timeLimitSec && saved.remainingSec > 0) {
+        quizTimerHandle = setInterval(() => {
+          if (!state.activeQuiz || state.activeQuiz.finished) return stopQuizTimer();
+          state.activeQuiz.remainingSec--;
+          const pill = document.getElementById('quizTimerPill');
+          if (pill) { pill.textContent = `⏱️ ${formatDuration(state.activeQuiz.remainingSec)}`; pill.classList.toggle('low', state.activeQuiz.remainingSec <= 60); }
+          if (state.activeQuiz.remainingSec <= 0) finishQuiz(true);
+        }, 1000);
+      }
+      render();
+    }
+    function discardSavedQuiz() { localStorage.removeItem('med_active_quiz_resume'); render(); }
     function stopQuizTimer() { if (quizTimerHandle) { clearInterval(quizTimerHandle); quizTimerHandle = null; } }
     function startQuiz(questions, title = 'كويز', opts = {}) {
       stopQuizTimer(); state.quizReviewFilter = 'all';
       state.activeQuiz = { title, lectureId: opts.lectureId || null, isWrongBank: !!opts.isWrongBank, mode: opts.mode || 'study', questions, idx: 0, answers: {}, flagged: {}, finished: false, startedAt: Date.now(), timeLimitSec: opts.timeLimitSec || null, remainingSec: opts.timeLimitSec || null, elapsedSec: 0 };
+      saveActiveQuizProgress();
       if (state.activeQuiz.mode === 'exam' && state.activeQuiz.timeLimitSec) {
         quizTimerHandle = setInterval(() => {
           if (!state.activeQuiz || state.activeQuiz.finished) return stopQuizTimer();
@@ -1222,6 +1377,7 @@
       const unanswered = quiz.questions.length - Object.keys(quiz.answers).length;
       if (!force && quiz.mode === 'exam' && unanswered > 0 && !confirm(`فيه ${unanswered} سؤال بدون إجابة. تسليم؟`)) return;
       stopQuizTimer(); quiz.finished = true; quiz.elapsedSec = Math.max(1, Math.round((Date.now() - quiz.startedAt) / 1000));
+      localStorage.removeItem('med_active_quiz_resume');
       quiz.questions.forEach((q, i) => {
         const chosen = quiz.answers[i]; if (chosen === undefined) return;
         if (chosen !== q.correct_option_index) addWrongAnswer(q, quiz.title);
@@ -1241,11 +1397,13 @@
         else if (quiz.isWrongBank) removeWrongAnswerByKey(q.key || q.id);
         recordStudyAction(1);
       }
+      saveActiveQuizProgress();
       render();
     }
     function toggleFlagCurrentQuestion() {
       const quiz = state.activeQuiz; if (!quiz) return;
       if (quiz.flagged[quiz.idx]) delete quiz.flagged[quiz.idx]; else quiz.flagged[quiz.idx] = true;
+      saveActiveQuizProgress();
       render();
     }
     function renderQuizView(app) {
@@ -1298,7 +1456,7 @@
             <button class="btn-sm ${quiz.flagged[quiz.idx] ? 'btn-warn' : ''}" onclick="toggleFlagCurrentQuestion()">🚩</button>
           </div>
         </div>
-        <div class="quiz-nav-grid">${quiz.questions.map((item, i) => `<button class="q-pill ${i === quiz.idx ? 'current' : ''} ${quiz.flagged[i] ? 'flagged' : ''} ${quiz.answers[i] !== undefined ? (isStudy ? (quiz.answers[i] === item.correct_option_index ? 'ans-correct' : 'ans-wrong') : 'ans-selected') : ''}" onclick="state.activeQuiz.idx=${i}; render();">${i + 1}</button>`).join('')}</div>
+        <div class="quiz-nav-grid">${quiz.questions.map((item, i) => `<button class="q-pill ${i === quiz.idx ? 'current' : ''} ${quiz.flagged[i] ? 'flagged' : ''} ${quiz.answers[i] !== undefined ? (isStudy ? (quiz.answers[i] === item.correct_option_index ? 'ans-correct' : 'ans-wrong') : 'ans-selected') : ''}" onclick="state.activeQuiz.idx=${i}; saveActiveQuizProgress(); render();">${i + 1}</button>`).join('')}</div>
         <div class="card" style="padding:22px;">
           <h3 class="auto-dir" style="margin:0 0 12px; line-height:1.65;">${esc(q.question_text)}</h3>
           ${opts.map((opt, i) => {
@@ -1310,21 +1468,22 @@
           ${isStudy && isAnswered && q.explanation ? `<div class="explanation-box auto-dir">💡 ${esc(q.explanation)}</div>` : ''}
         </div>
         <div class="space-between" style="margin-top:16px;">
-          <button onclick="state.activeQuiz.idx--; render();" ${quiz.idx === 0 ? 'disabled' : ''}>→ السابق</button>
+          <button onclick="state.activeQuiz.idx--; saveActiveQuizProgress(); render();" ${quiz.idx === 0 ? 'disabled' : ''}>→ السابق</button>
           <div class="row">
             ${!isStudy && quiz.idx + 1 < total ? `<button class="btn-sm btn-ghost" onclick="finishQuiz()">تسليم</button>` : ''}
-            ${quiz.idx + 1 < total ? `<button class="btn-primary" onclick="state.activeQuiz.idx++; render();">التالي ←</button>` : `<button class="btn-success" onclick="finishQuiz()">إنهاء ✓</button>`}
+            ${quiz.idx + 1 < total ? `<button class="btn-primary" onclick="state.activeQuiz.idx++; saveActiveQuizProgress(); render();">التالي ←</button>` : `<button class="btn-success" onclick="finishQuiz()">إنهاء ✓</button>`}
           </div>
         </div>
       `;
     }
 
-    function startFlashcards(cards, title = 'كروت') {
+    // ================= Flashcards =================
+    function startFlashcards(cards) {
       const queue = [...cards], total = cards.length, masteredSet = new Set(); let flipped = false;
       const renderCard = () => {
         if (!queue.length) {
           recordStudyAction(Math.max(1, Math.min(total, 5)));
-          openModal(`<div style="text-align:center; padding:18px 8px;"><h3>🎉 ${total} / ${total}</h3><div class="row" style="justify-content:center; margin-top:14px;"><button onclick="startFlashcards(activeLectureCache.cards, '${esc(title)}')">↻ إعادة</button><button class="btn-primary" onclick="closeModal()">تم</button></div></div>`);
+          openModal(`<div style="text-align:center; padding:18px 8px;"><h3>🎉 ${total} / ${total}</h3><div class="row" style="justify-content:center; margin-top:14px;"><button onclick="startFlashcards(activeLectureCache.cards)">↻ إعادة</button><button class="btn-primary" onclick="closeModal()">تم</button></div></div>`);
           return;
         }
         const c = queue[0];
@@ -1340,6 +1499,7 @@
       renderCard();
     }
 
+    // ================= Leader & Admin =================
     function openLeaderPanel() {
       openModal(`
         <div class="space-between"><h3 style="margin:0;">إضافة محتوى</h3><button class="btn-sm btn-ghost" onclick="closeModal()">✕</button></div>
@@ -1384,7 +1544,7 @@
       const l = state.allLectures.find(x => x.id === id) || state.lectures.find(x => x.id === id) || state.currentLecture;
       if (!l || !confirm(`حذف "${l.title}"؟`)) return;
       db.from('lectures').update({ is_deleted: true }).eq('id', id).then(async () => {
-        await loadAllLectures(); if (goBack) state.currentLecture = null;
+        await loadAllLectures(true); if (goBack) state.currentLecture = null;
         if (state.currentSubject) openSubject(state.currentSubject, state.currentType); else render();
       });
     }
@@ -1406,7 +1566,7 @@
       }
       const { error } = await db.from('lectures').insert(payload);
       if (error) { btn.disabled = false; btn.textContent = 'إضافة'; return showToast(error.message, true); }
-      await loadAllLectures(); closeModal();
+      await loadAllLectures(true); closeModal();
       if (state.currentSubject) openSubject(state.currentSubject, payload.content_type); else render();
     }
     async function renderLeaderMcqForm() {
@@ -1418,7 +1578,7 @@
       const title = document.getElementById('mcqCustomTitle').value.trim(); if (!title) { showToast('اكتب اسم الكويز', true); return null; }
       const { data, error } = await db.from('lectures').insert({ subject_id: document.getElementById('mcqSub')?.value || state.subjects[0]?.id, content_type: 'exam_bank', title, created_by: state.user.id, uploaded_by: state.profile?.full_name || state.user.email.split('@')[0] }).select('id').single();
       if (error) { showToast(error.message, true); return null; }
-      await loadAllLectures(); return data.id;
+      await loadAllLectures(true); return data.id;
     }
     async function addMcq() {
       const question_text = document.getElementById('mcqQ').value.trim();
@@ -1437,6 +1597,33 @@
       const { error } = await db.from('mcqs').insert(valid.map(q => ({ lecture_id, question_text: q.question_text, options: q.options, correct_option_index: Number(q.correct_option_index), explanation: q.explanation || null })));
       if (error) return showToast(error.message, true);
       showToast(`تم استيراد ${valid.length} سؤال`); document.getElementById('mcqJsonInput').value = ''; render();
+    }
+
+    function openEditMcqModal(id) {
+      const m = (window.__adminMcqsCache || []).find(x => x.id === id);
+      if (!m) return;
+      const opts = Array.isArray(m.options) ? m.options : JSON.parse(m.options || '[]');
+      openModal(`
+        <div class="space-between"><h3 style="margin:0;">تعديل السؤال</h3><button class="btn-sm btn-ghost" onclick="closeModal()">✕</button></div>
+        <label>السؤال</label><textarea id="edMcqQ" rows="3">${esc(m.question_text)}</textarea>
+        ${[0,1,2,3].map(i => `<input id="edMcqOpt${i}" value="${esc(opts[i] || '')}" placeholder="${OPT_LETTERS[i]}" />`).join('')}
+        <label>الإجابة الصحيحة</label>
+        <select id="edMcqCorrect">${[0,1,2,3].map(i => `<option value="${i}" ${Number(m.correct_option_index)===i?'selected':''}>${OPT_LETTERS[i]}</option>`).join('')}</select>
+        <label>التوضيح</label><textarea id="edMcqExp" rows="2">${esc(m.explanation || '')}</textarea>
+        <button class="btn-primary" onclick="saveEditMcq('${esc(m.id)}')">حفظ التعديل</button>
+      `);
+    }
+    async function saveEditMcq(id) {
+      const question_text = document.getElementById('edMcqQ').value.trim();
+      const options = [0,1,2,3].map(i => document.getElementById(`edMcqOpt${i}`).value.trim()).filter(Boolean);
+      if (!question_text || options.length < 2) return showToast('أكمل السؤال والاختيارات', true);
+      const { error } = await db.from('mcqs').update({
+        question_text, options,
+        correct_option_index: Number(document.getElementById('edMcqCorrect').value),
+        explanation: document.getElementById('edMcqExp').value.trim() || null
+      }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      showToast('تم تعديل السؤال ✓'); closeModal(); renderAdminTabContent();
     }
 
     async function toggleLeaderRole(userId, newRole) {
@@ -1461,10 +1648,11 @@
         body.innerHTML = items.filter(s => !q || `${s.name} ${s.code}`.toLowerCase().includes(q)).map(s => `<div class="admin-item space-between"><div><strong>${esc(s.name)}</strong> <span class="badge">${esc(s.code)}</span></div><div class="row"><button class="btn-sm" onclick="openEditSubjectById('${esc(s.id)}')">✏️</button><button class="btn-sm ${s.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('subjects').update({is_deleted:${!s.is_deleted}}).eq('id','${esc(s.id)}').then(()=>loadSubjects(true).then(renderAdminTabContent))">${s.is_deleted ? 'استعادة' : 'حذف'}</button></div></div>`).join('');
       } else if (state.adminTab === 'lectures') {
         const { data: items = [] } = await db.from('lectures').select('*').order('created_at', { ascending: false });
-        body.innerHTML = items.filter(l => !q || l.title.toLowerCase().includes(q)).map(l => `<div class="admin-item space-between"><div><strong>${esc(l.title)}</strong> <span class="badge">${esc(l.content_type)}</span></div><button class="btn-sm ${l.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('lectures').update({is_deleted:${!l.is_deleted}}).eq('id','${esc(l.id)}').then(()=>loadAllLectures().then(renderAdminTabContent))">${l.is_deleted ? 'استعادة' : 'حذف'}</button></div>`).join('');
+        body.innerHTML = items.filter(l => !q || l.title.toLowerCase().includes(q)).map(l => `<div class="admin-item space-between"><div><strong>${esc(l.title)}</strong> <span class="badge">${esc(l.content_type)}</span></div><button class="btn-sm ${l.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('lectures').update({is_deleted:${!l.is_deleted}}).eq('id','${esc(l.id)}').then(()=>loadAllLectures(true).then(renderAdminTabContent))">${l.is_deleted ? 'استعادة' : 'حذف'}</button></div>`).join('');
       } else if (state.adminTab === 'mcqs') {
         const { data: mcqs = [] } = await db.from('mcqs').select('*').order('created_at', { ascending: false }).limit(150);
-        body.innerHTML = mcqs.filter(m => !q || m.question_text.toLowerCase().includes(q)).map(m => `<div class="admin-item space-between"><div class="auto-dir" style="flex:1;">${esc(m.question_text)}</div><button class="btn-sm ${m.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('mcqs').update({is_deleted:${!m.is_deleted}}).eq('id','${esc(m.id)}').then(renderAdminTabContent)">${m.is_deleted ? 'استعادة' : 'حذف'}</button></div>`).join('');
+        window.__adminMcqsCache = mcqs;
+        body.innerHTML = mcqs.filter(m => !q || m.question_text.toLowerCase().includes(q)).map(m => `<div class="admin-item space-between"><div class="auto-dir" style="flex:1;">${esc(m.question_text)}</div><div class="row"><button class="btn-sm" onclick="openEditMcqModal('${esc(m.id)}')">✏️</button><button class="btn-sm ${m.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('mcqs').update({is_deleted:${!m.is_deleted}}).eq('id','${esc(m.id)}').then(renderAdminTabContent)">${m.is_deleted ? 'استعادة' : 'حذف'}</button></div></div>`).join('');
       } else if (state.adminTab === 'flashcards') {
         const { data: cards = [] } = await db.from('flashcards').select('*').order('created_at', { ascending: false }).limit(150);
         body.innerHTML = cards.filter(c => !q || `${c.front_text} ${c.back_text}`.toLowerCase().includes(q)).map(c => `<div class="admin-item space-between"><div><strong>${esc(c.front_text)}</strong></div><button class="btn-sm ${c.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('flashcards').update({is_deleted:${!c.is_deleted}}).eq('id','${esc(c.id)}').then(renderAdminTabContent)">${c.is_deleted ? 'استعادة' : 'حذف'}</button></div>`).join('');
@@ -1477,7 +1665,7 @@
       } else if (state.adminTab === 'meta') {
         const { data: meta } = await db.from('app_meta').select('*').eq('key', 'data_version').single();
         const ver = meta?.version_num || 1;
-        body.innerHTML = `<div class="card"><strong>data_version: ${ver}</strong><div style="margin-top:10px;"><button class="btn-primary" onclick="db.from('app_meta').update({version_num:${ver + 1}}).eq('key','data_version').then(async()=>{await loadSubjects(true);await loadAllLectures();renderAdminTabContent();showToast('تم التحديث');})">تحديث الكاش إلى ${ver + 1}</button></div></div>`;
+        body.innerHTML = `<div class="card"><strong>data_version: ${ver}</strong><div style="margin-top:10px;"><button class="btn-primary" onclick="db.from('app_meta').update({version_num:${ver + 1}}).eq('key','data_version').then(async()=>{await loadSubjects(true);await loadAllLectures(true);renderAdminTabContent();showToast('تم التحديث');})">تحديث الكاش إلى ${ver + 1}</button></div></div>`;
       }
     }
 
@@ -1492,10 +1680,17 @@
       } catch { window.open(url, '_blank', 'noopener,noreferrer'); }
     }
 
+    // ================= Boot =================
     (async () => {
-      // 1. اعرض من الكاش فوراً مع استرجاع بيانات الدخول المحفوظة
+      const [cachedLecs, cachedMcqs, cachedCards] = await Promise.all([
+        idbGet('med_lectures_cache', readJson('med_lectures_cache', [])),
+        idbGet('med_mcqs_cache', readJson('med_mcqs_cache', [])),
+        idbGet('med_cards_cache', readJson('med_cards_cache', []))
+      ]);
+      memMcqsCache = cachedMcqs || [];
+      memCardsCache = cachedCards || [];
+
       const cachedSubs = readJson('med_subjects_cache', []);
-      const cachedLecs = readJson('med_lectures_cache', []);
       const cachedProfile = readJson('med_profile_cache', null);
 
       if (!navigator.onLine && cachedProfile) {
@@ -1506,18 +1701,18 @@
 
       if (cachedSubs.length) {
         state.subjects = cachedSubs;
-        state.allLectures = cachedLecs;
-        state.examBank = cachedLecs.filter(l => l.content_type === 'exam_bank').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        state.allLectures = cachedLecs || [];
+        state.examBank = state.allLectures.filter(l => l.content_type === 'exam_bank').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
         state.exams = readJson('med_exams_v1', []);
         if (!(await handleHashRoute())) render();
       } else {
         document.getElementById('app').innerHTML = `<div class="card loading-card" style="margin-top:24px;">Med 24-29...</div>`;
       }
 
-      // 2. لو فيه نت: حدّث الجلسة والبيانات في الخلفية
       if (!navigator.onLine) return;
       await initAuth();
-      await Promise.all([loadSubjects(), loadAllLectures(), loadExams(), syncOfflineBank()]);
+      await processSyncQueue();
+      await Promise.all([loadSubjects(), loadAllLectures(), loadExams(), syncOfflineBank(), syncWrongAnswers()]);
       if (!(await handleHashRoute())) render();
     })();
   </script>

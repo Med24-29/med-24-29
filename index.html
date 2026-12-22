@@ -170,7 +170,7 @@
 
     .hero-strip { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; margin-top: 6px; }
     .welcome-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; justify-content: center; }
-    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); gap: 10px; }
     .stat-tile { background: var(--surface-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; text-align: start; }
     .stat-val { font-size: 1.22rem; font-weight: 800; color: var(--text); line-height: 1.2; text-align: start; }
     .stat-val.ltr-num { display: block; direction: ltr; text-align: right; unicode-bidi: isolate; }
@@ -179,9 +179,7 @@
     .countdown-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 18px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; justify-content: center; gap: 10px; }
     .exam-list { display: flex; flex-direction: column; gap: 8px; }
     .exam-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 11px; border-radius: var(--radius-sm); background: var(--surface-inset); border: 1px solid var(--border); }
-    .exam-days { font-weight: 800; font-size: 0.86rem; white-space: nowrap; padding: 2px 9px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }
-    .exam-days.urgent { background: var(--danger-soft); color: var(--danger); }
-    .exam-days.soon { background: var(--warn-soft); color: var(--warn); }
+    .exam-date-plain { font-size: 0.86rem; font-weight: 600; color: var(--text-soft); white-space: nowrap; }
 
     .continue-banner { margin-top: 14px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; box-shadow: var(--shadow-sm); }
     .continue-banner:hover { border-color: var(--border-strong); }
@@ -257,7 +255,7 @@
       .global-search-wrap { order: 3; max-width: none; min-width: 100%; }
       .search-kbd { display: none; }
       .global-search-input { padding-inline-end: 14px; }
-      .stats-row { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .stats-row { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
       .stat-val { font-size: 1.05rem; }
       .container { padding: 14px 12px 44px; }
       .toast { left: 12px; right: 12px; bottom: 14px; text-align: center; max-width: none; }
@@ -341,6 +339,7 @@
     let state = {
       user: null,
       profile: null,
+      usersCount: 0,
       subjects: [],
       allLectures: [],
       examBank: [],
@@ -528,6 +527,21 @@
           prog.forEach(p => state.completedSet.add(p.lecture_id));
           localStorage.setItem('med_completed_lectures', JSON.stringify([...state.completedSet]));
         }
+        if (isSuperAdmin()) await loadUsersCount();
+      } catch {}
+    }
+    async function loadUsersCount() {
+      if (!isSuperAdmin()) return;
+      try {
+        const { data, error } = await db.rpc('get_users_count');
+        if (!error && data !== null && data !== undefined) {
+          state.usersCount = Number(data);
+          return;
+        }
+      } catch {}
+      try {
+        const { count, error } = await db.from('profiles').select('*', { count: 'exact', head: true });
+        if (!error && count !== null) state.usersCount = count;
       } catch {}
     }
     function updateAuthUI() {
@@ -577,7 +591,7 @@
     }
     async function logout() {
       stopQuizTimer(); await db.auth.signOut();
-      state.user = null; state.profile = null; state.showAdmin = false; state.activeQuiz = null;
+      state.user = null; state.profile = null; state.usersCount = 0; state.showAdmin = false; state.activeQuiz = null;
       updateAuthUI(); render();
     }
 
@@ -613,6 +627,17 @@
       const cached = readJson('med_lectures_cache', []);
       state.allLectures = cached;
       state.examBank = cached.filter(l => l.content_type === 'exam_bank').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    }
+    async function loadExams() {
+      try {
+        const { data, error } = await db.from('exams').select('*').order('date', { ascending: true });
+        if (!error && data) {
+          state.exams = data;
+          localStorage.setItem('med_exams_v1', JSON.stringify(data));
+          return;
+        }
+      } catch {}
+      state.exams = readJson('med_exams_v1', []);
     }
 
     function handleGlobalSearch(raw) {
@@ -730,10 +755,6 @@
       renderHomeView(app);
     }
 
-    function daysUntil(dateStr) {
-      const now = new Date(); now.setHours(0, 0, 0, 0);
-      return Math.ceil((new Date(dateStr + 'T00:00:00') - now) / 86400000);
-    }
     function openExamsModal() {
       if (!isLeader()) return showToast('تعديل المواعيد لليدرز فقط', true);
       const sorted = [...state.exams].sort((a, b) => a.date.localeCompare(b.date));
@@ -746,32 +767,39 @@
           <label for="examTitleInp">اسم الامتحان</label>
           <input id="examTitleInp" placeholder="Midterm Toxicology" />
           <label for="examDateInp">التاريخ</label>
-          <input id="examDateInp" type="date" min="${todayKey()}" />
+          <input id="examDateInp" type="date" />
           <button class="btn-primary btn-sm" onclick="addExamCountdown()">+ إضافة</button>
         </div>
         <div class="exam-list">
-          ${sorted.length === 0 ? `<p class="muted" style="text-align:center; margin:6px 0;">لا توجد مواعيد.</p>` : sorted.map((ex) => {
-            const d = daysUntil(ex.date);
-            const label = d < 0 ? 'انتهى' : d === 0 ? 'اليوم!' : `باقي ${d} يوم`;
-            return `<div class="exam-row"><div><div style="font-weight:700;" class="auto-dir">${esc(ex.title)}</div><div class="muted" style="font-size:0.76rem;">${esc(ex.date)}</div></div><div class="row"><span class="exam-days ${d <= 2 ? 'urgent' : d <= 7 ? 'soon' : ''}">${label}</span><button class="btn-sm btn-danger" onclick="deleteExamCountdown('${esc(ex.id)}')">حذف</button></div></div>`;
-          }).join('')}
+          ${sorted.length === 0 ? `<p class="muted" style="text-align:center; margin:6px 0;">لا توجد مواعيد.</p>` : sorted.map((ex) => `
+            <div class="exam-row">
+              <div style="font-weight:700;" class="auto-dir">${esc(ex.title)}</div>
+              <div class="row">
+                <span class="exam-date-plain ltr-num">${esc(ex.date)}</span>
+                <button class="btn-sm btn-danger" onclick="deleteExamCountdown('${esc(ex.id)}')">حذف</button>
+              </div>
+            </div>
+          `).join('')}
         </div>
       `);
     }
-    function addExamCountdown() {
+    async function addExamCountdown() {
       if (!isLeader()) return showToast('تعديل المواعيد لليدرز فقط', true);
       const title = document.getElementById('examTitleInp').value.trim();
       const date = document.getElementById('examDateInp').value;
       if (!title || !date) return showToast('اكتب الاسم واختر التاريخ', true);
-      state.exams.push({ id: 'ex_' + Date.now(), title, date });
-      localStorage.setItem('med_exams_v1', JSON.stringify(state.exams));
+      const { error } = await db.from('exams').insert({ title, date, created_by: state.user.id });
+      if (error) return showToast(error.message, true);
+      await loadExams();
+      showToast('تمت الإضافة للدفعة كلها');
       openExamsModal();
       if (!state.currentSubject && !state.currentLecture && !state.activeQuiz && !state.showAdmin) render();
     }
-    function deleteExamCountdown(id) {
+    async function deleteExamCountdown(id) {
       if (!isLeader()) return showToast('تعديل المواعيد لليدرز فقط', true);
-      state.exams = state.exams.filter(e => e.id !== id);
-      localStorage.setItem('med_exams_v1', JSON.stringify(state.exams));
+      const { error } = await db.from('exams').delete().eq('id', id);
+      if (error) return showToast(error.message, true);
+      await loadExams();
       openExamsModal();
       if (!state.currentSubject && !state.currentLecture && !state.activeQuiz && !state.showAdmin) render();
     }
@@ -783,7 +811,7 @@
       const overallPct = totalActiveItems > 0 ? Math.round((doneActiveItems / totalActiveItems) * 100) : 0;
       const { streak, todayCount } = getNormalizedStreak();
       const wrongList = state.user ? getWrongAnswers() : [];
-      const upcomingExams = state.exams.map(ex => ({ ...ex, days: daysUntil(ex.date) })).filter(ex => ex.days >= 0).sort((a, b) => a.days - b.days).slice(0, 3);
+      const upcomingExams = [...state.exams].sort((a, b) => a.date.localeCompare(b.date));
       const last = state.lastActivity && state.allLectures.some(l => l.id === state.lastActivity.id) ? state.lastActivity : null;
 
       app.innerHTML = `
@@ -793,6 +821,7 @@
               <div class="stat-tile"><div class="stat-val ltr-num">${streak > 0 ? `🔥 ${streak}` : '0'}</div><div class="stat-lbl">يوم متتالي</div></div>
               <div class="stat-tile"><div class="stat-val ltr-num">${overallPct}%</div><div class="stat-lbl">نسبة الإنجاز</div></div>
               <div class="stat-tile"><div class="stat-val ltr-num">${todayCount}</div><div class="stat-lbl">نشاط اليوم</div></div>
+              ${isSuperAdmin() ? `<div class="stat-tile"><div class="stat-val ltr-num">${state.usersCount}</div><div class="stat-lbl">المستخدمين</div></div>` : ''}
             </div>
           </div>
 
@@ -806,7 +835,7 @@
                 ${upcomingExams.map(ex => `
                   <div class="exam-row">
                     <span style="font-weight:700; font-size:0.88rem;" class="auto-dir">${esc(ex.title)}</span>
-                    <span class="exam-days ${ex.days <= 2 ? 'urgent' : ex.days <= 7 ? 'soon' : ''}">${ex.days === 0 ? 'اليوم!' : `باقي ${ex.days} يوم`}</span>
+                    <span class="exam-date-plain ltr-num">${esc(ex.date)}</span>
                   </div>
                 `).join('')}
               </div>
@@ -1280,7 +1309,6 @@
           <button class="tab active" data-ltab="sub" onclick="switchLeaderTab('sub')">+ مادة</button>
           <button class="tab" data-ltab="lec" onclick="switchLeaderTab('lec')">+ محاضرة</button>
           <button class="tab" data-ltab="mcq" onclick="switchLeaderTab('mcq')">+ MCQ</button>
-          ${isSuperAdmin() ? `<button class="tab" data-ltab="leaders" onclick="switchLeaderTab('leaders')">👥 الليدرز</button>` : ''}
         </div>
         <div id="leaderBody"></div>
       `);
@@ -1291,7 +1319,6 @@
       if (tab === 'sub') renderLeaderSubjectForm();
       else if (tab === 'lec') renderLeaderLectureForm();
       else if (tab === 'mcq') renderLeaderMcqForm();
-      else if (tab === 'leaders' && isSuperAdmin()) renderSuperAdminLeaders();
     }
     function renderLeaderSubjectForm() {
       document.getElementById('leaderBody').innerHTML = `<label>اسم المادة</label><input id="subName" /><label>الكود</label><input id="subCode" /><label>الترم</label><input id="subTerm" /><button class="btn-primary" onclick="addSubject()">إضافة</button>`;
@@ -1374,16 +1401,11 @@
       showToast(`تم استيراد ${valid.length} سؤال`); document.getElementById('mcqJsonInput').value = ''; render();
     }
 
-    async function renderSuperAdminLeaders() {
-      const { data: users, error } = await db.from('profiles').select('id, full_name, role, is_super_admin').order('full_name', { ascending: true });
-      if (error) { document.getElementById('leaderBody').innerHTML = `<p style="color:var(--danger)">${esc(error.message)}</p>`; return; }
-      document.getElementById('leaderBody').innerHTML = `<div style="display:flex; flex-direction:column; gap:8px; max-height:340px; overflow-y:auto;">${users.map(u => `<div class="admin-item space-between" style="margin:0;"><div><strong>${esc(u.full_name || 'بدون اسم')}</strong><span class="badge ${u.role === 'leader' ? 'badge-success' : ''}" style="margin-inline-start:6px;">${u.is_super_admin ? 'سوبر' : (u.role === 'leader' ? 'ليدر' : 'طالب')}</span></div>${!u.is_super_admin ? `<button class="btn-sm ${u.role === 'leader' ? 'btn-danger' : 'btn-primary'}" onclick="toggleLeaderRole('${esc(u.id)}', '${u.role === 'leader' ? 'student' : 'leader'}')">${u.role === 'leader' ? 'إزالة' : 'تعيين ليدر'}</button>` : ''}</div>`).join('')}</div>`;
-    }
     async function toggleLeaderRole(userId, newRole) {
       if (!isSuperAdmin()) return;
       const { error } = await db.from('profiles').update({ role: newRole }).eq('id', userId);
       if (error) return showToast(error.message, true);
-      if (state.showAdmin) renderAdminTabContent(); else renderSuperAdminLeaders();
+      renderAdminTabContent();
     }
     function openAdminPanel() { if (!isSuperAdmin()) return; stopQuizTimer(); state.showAdmin = true; state.currentSubject = null; state.currentLecture = null; state.activeQuiz = null; render(); }
     function switchAdminTab(tab) { state.adminTab = tab; state.adminSearch = ''; render(); }
@@ -1435,7 +1457,7 @@
     (async () => {
       document.getElementById('app').innerHTML = `<div class="card loading-card" style="margin-top:24px;">Med 24-29...</div>`;
       await initAuth();
-      await Promise.all([loadSubjects(), loadAllLectures()]);
+      await Promise.all([loadSubjects(), loadAllLectures(), loadExams()]);
       if (!(await handleHashRoute())) render();
     })();
   </script>

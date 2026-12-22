@@ -1483,7 +1483,21 @@
     }
 
     (async () => {
-      document.getElementById('app').innerHTML = `<div class="card loading-card" style="margin-top:24px;">Med 24-29...</div>`;
+      // 1. اعرض من الكاش فوراً من غير ما تستنى Supabase
+      const cachedSubs = readJson('med_subjects_cache', []);
+      const cachedLecs = readJson('med_lectures_cache', []);
+      if (cachedSubs.length) {
+        state.subjects = cachedSubs;
+        state.allLectures = cachedLecs;
+        state.examBank = cachedLecs.filter(l => l.content_type === 'exam_bank').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        state.exams = readJson('med_exams_v1', []);
+        if (!(await handleHashRoute())) render();
+      } else {
+        document.getElementById('app').innerHTML = `<div class="card loading-card" style="margin-top:24px;">Med 24-29...</div>`;
+      }
+
+      // 2. لو فيه نت: حدّث البيانات في الخلفية
+      if (!navigator.onLine) return;
       await initAuth();
       await Promise.all([loadSubjects(), loadAllLectures(), loadExams(), syncOfflineBank()]);
       if (!(await handleHashRoute())) render();

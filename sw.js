@@ -1,4 +1,4 @@
-const CACHE_NAME = 'med-24-29-offline-v2';
+const CACHE_NAME = 'med-24-29-offline-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -27,7 +27,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = req.url;
-  // تجاهل طلبات API بتاعة Supabase (دي بتتكيش جوه localStorage في index.html)
+  // تجاهل طلبات API بتاعة Supabase
   if (url.includes('supabase.co')) return;
 
   // Network-first للـ HTML عشان التحديثات توصل علطول، مع Fallback للكاش أوفلاين

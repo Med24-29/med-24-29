@@ -519,9 +519,18 @@
     }
     async function loadProfile() {
       if (!state.user) return;
+      const cachedProfile = readJson('med_profile_cache', null);
+      if (cachedProfile && cachedProfile.id === state.user.id) {
+        state.profile = cachedProfile;
+        updateAuthUI();
+      }
+      if (!navigator.onLine) return;
       try {
         const { data } = await db.from('profiles').select('*').eq('id', state.user.id).single();
-        state.profile = data;
+        if (data) {
+          state.profile = data;
+          localStorage.setItem('med_profile_cache', JSON.stringify(data));
+        }
         const { data: prog } = await db.from('student_progress').select('lecture_id').eq('user_id', state.user.id).eq('is_completed', true);
         if (prog) {
           prog.forEach(p => state.completedSet.add(p.lecture_id));
@@ -549,7 +558,7 @@
       document.getElementById('authBtn').classList.toggle('hidden', hasUser);
       document.getElementById('logoutBtn').classList.toggle('hidden', !hasUser);
       document.getElementById('userBadge').classList.toggle('hidden', !hasUser);
-      if (hasUser) document.getElementById('userBadge').textContent = state.profile?.full_name || state.user.email.split('@')[0];
+      if (hasUser) document.getElementById('userBadge').textContent = state.profile?.full_name || (state.user.email ? state.user.email.split('@')[0] : '');
       document.getElementById('leaderBtn').classList.toggle('hidden', !isLeader());
       document.getElementById('adminBtn').classList.toggle('hidden', !isSuperAdmin());
     }
@@ -591,6 +600,7 @@
     }
     async function logout() {
       stopQuizTimer(); await db.auth.signOut();
+      localStorage.removeItem('med_profile_cache');
       state.user = null; state.profile = null; state.usersCount = 0; state.showAdmin = false; state.activeQuiz = null;
       updateAuthUI(); render();
     }
@@ -1483,9 +1493,17 @@
     }
 
     (async () => {
-      // 1. اعرض من الكاش فوراً من غير ما تستنى Supabase
+      // 1. اعرض من الكاش فوراً مع استرجاع بيانات الدخول المحفوظة
       const cachedSubs = readJson('med_subjects_cache', []);
       const cachedLecs = readJson('med_lectures_cache', []);
+      const cachedProfile = readJson('med_profile_cache', null);
+
+      if (!navigator.onLine && cachedProfile) {
+        state.user = { id: cachedProfile.id, email: '' };
+        state.profile = cachedProfile;
+        updateAuthUI();
+      }
+
       if (cachedSubs.length) {
         state.subjects = cachedSubs;
         state.allLectures = cachedLecs;
@@ -1496,7 +1514,7 @@
         document.getElementById('app').innerHTML = `<div class="card loading-card" style="margin-top:24px;">Med 24-29...</div>`;
       }
 
-      // 2. لو فيه نت: حدّث البيانات في الخلفية
+      // 2. لو فيه نت: حدّث الجلسة والبيانات في الخلفية
       if (!navigator.onLine) return;
       await initAuth();
       await Promise.all([loadSubjects(), loadAllLectures(), loadExams(), syncOfflineBank()]);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'med-24-29-offline-v3';
+const CACHE_NAME = 'med-24-29-offline-v99';
 const CORE_ASSETS = [
   './',
   './index.html',

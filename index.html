@@ -412,7 +412,7 @@
     let state = {
       user: null,
       profile: null,
-      usersCount: 0,
+      usersCount: Number(localStorage.getItem('med_users_count') || 0),
       subjects: [],
       allLectures: [],
       examBank: [],
@@ -689,6 +689,7 @@
       if (cachedProfile && cachedProfile.id === state.user.id) {
         state.profile = cachedProfile;
         updateAuthUI();
+        if (isSuperAdmin()) loadUsersCount();
       }
       if (!navigator.onLine) return;
       try {
@@ -702,18 +703,24 @@
           prog.forEach(p => state.completedSet.add(p.lecture_id));
           localStorage.setItem('med_completed_lectures', JSON.stringify([...state.completedSet]));
         }
-        if (isSuperAdmin()) await loadUsersCount();
+        if (isSuperAdmin()) loadUsersCount();
       } catch {}
     }
     async function loadUsersCount() {
-      if (!isSuperAdmin()) return;
+      if (!isSuperAdmin() || !navigator.onLine) return;
+      const apply = (n) => {
+        if (n === null || n === undefined || Number(n) === state.usersCount) return;
+        state.usersCount = Number(n);
+        localStorage.setItem('med_users_count', String(state.usersCount));
+        if (!state.currentSubject && !state.currentLecture && !state.showAdmin) render();
+      };
       try {
         const { data, error } = await db.rpc('get_users_count');
-        if (!error && data !== null && data !== undefined) { state.usersCount = Number(data); return; }
+        if (!error && data !== null && data !== undefined) { apply(data); return; }
       } catch {}
       try {
         const { count, error } = await db.from('profiles').select('*', { count: 'exact', head: true });
-        if (!error && count !== null) state.usersCount = count;
+        if (!error) apply(count);
       } catch {}
     }
     function updateAuthUI() {

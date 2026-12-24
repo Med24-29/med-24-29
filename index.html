@@ -472,8 +472,17 @@
       d.setDate(d.getDate() + offsetDays);
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
-    function isNewItem(createdAt) {
+    function seenItems() { return new Set(readJson('med_seen_items', [])); }
+    function markItemSeen(id) {
+      if (!id) return;
+      const seen = seenItems();
+      if (seen.has(id)) return;
+      seen.add(id);
+      try { localStorage.setItem('med_seen_items', JSON.stringify([...seen].slice(-500))); } catch {}
+    }
+    function isNewItem(createdAt, id) {
       if (!createdAt) return false;
+      if (id && seenItems().has(id)) return false;
       const ts = new Date(createdAt).getTime();
       return Number.isFinite(ts) && (Date.now() - ts) <= NEW_WINDOW_MS;
     }
@@ -960,7 +969,7 @@
     }
     function openLecture(lec) {
       stopQuizTimer(); state.showAdmin = false; state.currentLecture = lec; state.activeQuiz = null;
-      recordLastActivity(lec); setUrlHash('lecture', lec.id); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+      recordLastActivity(lec); markItemSeen(lec.id); setUrlHash('lecture', lec.id); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     function continueLastActivity() {
       const last = state.lastActivity; if (!last) return;
@@ -1129,7 +1138,7 @@
               const subLecs = state.allLectures.filter(l => l.subject_id === s.id && l.content_type !== 'exam_bank');
               const subDone = subLecs.filter(l => state.completedSet.has(l.id)).length;
               const pct = subLecs.length > 0 ? Math.round((subDone / subLecs.length) * 100) : 0;
-              const hasNew = state.allLectures.some(l => l.subject_id === s.id && isNewItem(l.created_at));
+              const hasNew = state.allLectures.some(l => l.subject_id === s.id && isNewItem(l.created_at, l.id));
               return `
                 <article class="card clickable subject-card" onclick="openSubjectById('${esc(s.id)}')">
                   <div>
@@ -1193,7 +1202,7 @@
                       <div class="row" style="gap:5px;">
                         <span class="badge ${!state.user ? 'badge-warn' : (done ? 'badge-success' : '')}">${!state.user ? '🔒 دخول' : (done ? '✓ مكتمل' : 'كويز')}</span>
                         ${qCount > 0 ? `<span class="badge badge-neutral">${qCount} سؤال</span>` : ''}
-                        ${isNewItem(q.created_at) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
+                        ${isNewItem(q.created_at, q.id) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
                         ${isHighYield(q) ? `<span class="badge badge-hy">⭐</span>` : ''}
                       </div>
                       <button class="btn-sm btn-ghost" onclick="event.stopPropagation(); copyDeepLink('quiz', '${esc(q.id)}')">🔗</button>
@@ -1256,7 +1265,7 @@
                       <div class="row" style="gap:5px;">
                         <span class="badge ${isLockedQuiz ? 'badge-warn' : (done ? 'badge-success' : 'badge-neutral')}">${isLockedQuiz ? '🔒 دخول' : (done ? '✓' : '—')}</span>
                         ${qCount > 0 ? `<span class="badge badge-neutral">${qCount} سؤال</span>` : ''}
-                        ${isNewItem(l.created_at) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
+                        ${isNewItem(l.created_at, l.id) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
                         ${isHighYield(l) ? `<span class="badge badge-hy">⭐</span>` : ''}
                       </div>
                       <button class="btn-sm btn-ghost" onclick="event.stopPropagation(); copyDeepLink('lecture', '${esc(l.id)}')">🔗</button>
@@ -1302,7 +1311,7 @@
               <div style="min-width:0;">
                 <div class="row" style="gap:6px; margin-bottom:8px;">
                   <span class="badge badge-neutral">${esc(CONTENT_TYPE_LABEL[l.content_type] || l.content_type)}</span>
-                  ${isNewItem(l.created_at) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
+                  ${isNewItem(l.created_at, l.id) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
                   ${isHighYield(l) ? `<span class="badge badge-hy">⭐</span>` : ''}
                 </div>
                 <h1 class="auto-dir" style="margin:0; font-size:1.4rem;">${esc(l.title)}</h1>
@@ -1419,6 +1428,7 @@
     function requireLoginForQuiz() { showToast('سجّل دخولك أولاً', true); openAuthModal(); }
     async function openExamBankItem(lecId) {
       if (!state.user) return requireLoginForQuiz();
+      markItemSeen(lecId);
       let mcqs = [];
       if (navigator.onLine) {
         try {

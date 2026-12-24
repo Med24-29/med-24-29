@@ -805,6 +805,7 @@
       showToast('تم إنشاء الحساب'); closeModal();
     }
     async function logout() {
+      if (!confirm('متأكد إنك عايز تخرج من حسابك؟')) return;
       explicitLogout = true; stopQuizTimer(); await db.auth.signOut(); explicitLogout = false;
       localStorage.removeItem('med_profile_cache');
       localStorage.removeItem('med_active_quiz_resume');

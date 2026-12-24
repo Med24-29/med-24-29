@@ -1294,7 +1294,7 @@
             <button class="btn-sm" onclick="state.currentLecture=null; setUrlHash('subject', '${esc(state.currentSubject?.id || '')}'); render();">→ ${esc(state.currentSubject?.name || 'رجوع')}</button>
             <div class="row">
               <button class="btn-sm" onclick="copyDeepLink('lecture', '${esc(l.id)}')">🔗</button>
-              <button class="btn-sm ${done ? 'btn-success' : 'btn-ghost'}" style="${done ? '' : 'opacity:0.55;'}" onclick="toggleComplete('${esc(l.id)}')">${done ? '✓ مكتمل' : 'مكتمل'}</button>
+              <button class="btn-sm ${done ? 'btn-success' : 'btn-ghost'}" style="border:1px solid ${done ? 'transparent' : 'var(--border-strong)'}; border-radius:999px; padding:6px 14px; ${done ? '' : 'opacity:0.6;'}" onclick="toggleComplete('${esc(l.id)}')">${done ? '✓ مكتمل' : 'مكتمل'}</button>
             </div>
           </div>
           <article class="card" style="margin-top:14px; padding:20px;">

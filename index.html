@@ -1843,16 +1843,29 @@
         await loadScriptOnce('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
         await loadScriptOnce('https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js');
         const zip = await JSZip.loadAsync(file);
-        const entry = zip.file('collection.anki21') || zip.file('collection.anki2');
+        const entry21b = zip.file('collection.anki21b');
+        const entry = entry21b || zip.file('collection.anki21') || zip.file('collection.anki2');
         if (!entry) return showToast('الملف مش APKG صالح', true);
+        let dbBytes = new Uint8Array(await entry.async('arraybuffer'));
+        if (entry21b) {
+          await loadScriptOnce('https://cdn.jsdelivr.net/npm/fzstd@0.1.1/umd/index.js');
+          dbBytes = fzstd.decompress(dbBytes);
+        }
         const SQL = await initSqlJs({ locateFile: () => 'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.wasm' });
-        const dbFile = new SQL.Database(new Uint8Array(await entry.async('arraybuffer')));
+        const dbFile = new SQL.Database(dbBytes);
         const res = dbFile.exec('SELECT flds FROM notes');
         dbFile.close();
         const rows = res[0]?.values || [];
         const cards = rows.map(r => {
-          const fields = String(r[0] || '').split('\x1f').map(cleanAnkiField).filter(Boolean);
-          return fields.length >= 2 ? { front_text: fields[0], back_text: fields.slice(1).join('\n') } : null;
+          const raw = String(r[0] || '');
+          if (raw.includes('image-occlusion')) return null;
+          const fields = raw.split('\x1f').map(cleanAnkiField).filter(Boolean);
+          if (!fields.length) return null;
+          if (fields.length >= 2) return { front_text: fields[0], back_text: fields.slice(1).join('\n') };
+          const cloze = raw.split('\x1f')[0];
+          if (!/\{\{c\d+::/.test(cloze)) return null;
+          const front = cleanAnkiField(cloze.replace(/\{\{c\d+::[^}:]+(?:::[^}]*)?\}\}/g, '[...]'));
+          return { front_text: front, back_text: fields[0] };
         }).filter(Boolean);
         if (!cards.length) return showToast('لا توجد كروت نصية في الملف', true);
         if (!confirm(`هيتم استيراد ${cards.length} كارت للمحاضرة المختارة. أكمل؟`)) return;

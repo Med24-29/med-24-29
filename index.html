@@ -1171,7 +1171,7 @@
                     <div class="space-between">
                       <span class="badge auto-dir">${esc(s.code)}</span>
                       <div class="row" style="gap:4px;">
-                        ${hasNew ? `<span class="badge badge-new">جديد ✨</span>` : ''}
+                        ${hasNew ? `<span class="badge badge-new">جديد</span>` : ''}
                         ${s.term_label ? `<span class="muted" style="font-size:0.76rem;">${esc(s.term_label)}</span>` : ''}
                       </div>
                     </div>
@@ -1228,7 +1228,7 @@
                       <div class="row" style="gap:5px;">
                         <span class="badge ${!state.user ? 'badge-warn' : (done ? 'badge-success' : '')}">${!state.user ? '🔒 دخول' : (done ? '✓ مكتمل' : 'كويز')}</span>
                         ${qCount > 0 ? `<span class="badge badge-neutral">${qCount} سؤال</span>` : ''}
-                        ${isNewItem(q.created_at, q.id) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
+                        ${isNewItem(q.created_at, q.id) ? `<span class="badge badge-new">جديد</span>` : ''}
                         ${isHighYield(q) ? `<span class="badge badge-hy">⭐</span>` : ''}
                       </div>
                       <button class="btn-sm btn-ghost" onclick="event.stopPropagation(); copyDeepLink('quiz', '${esc(q.id)}')">🔗</button>
@@ -1291,7 +1291,7 @@
                       <div class="row" style="gap:5px;">
                         <span class="badge ${isLockedQuiz ? 'badge-warn' : (done ? 'badge-success' : 'badge-neutral')}">${isLockedQuiz ? '🔒 دخول' : (done ? '✓' : '—')}</span>
                         ${qCount > 0 ? `<span class="badge badge-neutral">${qCount} سؤال</span>` : ''}
-                        ${isNewItem(l.created_at, l.id) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
+                        ${isNewItem(l.created_at, l.id) ? `<span class="badge badge-new">جديد</span>` : ''}
                         ${isHighYield(l) ? `<span class="badge badge-hy">⭐</span>` : ''}
                       </div>
                       <button class="btn-sm btn-ghost" onclick="event.stopPropagation(); copyDeepLink('lecture', '${esc(l.id)}')">🔗</button>
@@ -1337,7 +1337,7 @@
               <div style="min-width:0;">
                 <div class="row" style="gap:6px; margin-bottom:8px;">
                   <span class="badge badge-neutral">${esc(CONTENT_TYPE_LABEL[l.content_type] || l.content_type)}</span>
-                  ${isNewItem(l.created_at, l.id) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
+                  ${isNewItem(l.created_at, l.id) ? `<span class="badge badge-new">جديد</span>` : ''}
                   ${isHighYield(l) ? `<span class="badge badge-hy">⭐</span>` : ''}
                 </div>
                 <h1 class="auto-dir" style="margin:0; font-size:1.4rem;">${esc(l.title)}</h1>

@@ -717,6 +717,15 @@
     }
 
     // ================= Data Loaders (data_version + IndexedDB) =================
+    function hasQuiz(lectureId) {
+      return memMcqsCache.some(m => m.lecture_id === lectureId);
+    }
+    function refreshExamBankList() {
+      state.examBank = state.allLectures
+        .filter(l => l && (l.content_type === 'exam_bank' || hasQuiz(l.id)))
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    }
+
     async function loadSubjects(force = false) {
       try {
         const { data: meta } = await db.from('app_meta').select('version_num').eq('key', 'data_version').single();
@@ -744,14 +753,14 @@
           const cachedVer = Number(localStorage.getItem('med_lectures_ver') || 0);
           if (!force && cached?.length && remoteVer === cachedVer) {
             state.allLectures = cached;
-            state.examBank = cached.filter(l => l.content_type === 'exam_bank').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            refreshExamBankList();
             if (state.currentSubject) state.lectures = cached.filter(l => l.subject_id === state.currentSubject.id);
             return;
           }
           const { data, error } = await db.from('lectures').select('*').eq('is_deleted', false).order('created_at', { ascending: true });
           if (!error && data) {
             state.allLectures = data;
-            state.examBank = data.filter(l => l.content_type === 'exam_bank').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            refreshExamBankList();
             await idbSet('med_lectures_cache', data);
             localStorage.setItem('med_lectures_ver', String(remoteVer));
             if (state.currentSubject) state.lectures = data.filter(l => l.subject_id === state.currentSubject.id);
@@ -759,7 +768,7 @@
           }
         }
         state.allLectures = cached || [];
-        state.examBank = state.allLectures.filter(l => l.content_type === 'exam_bank').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        refreshExamBankList();
       } catch {}
     }
     async function loadExams() {
@@ -776,7 +785,11 @@
           db.from('mcqs').select('*').eq('is_deleted', false),
           db.from('flashcards').select('*').eq('is_deleted', false)
         ]);
-        if (!mcqsRes.error && mcqsRes.data) { memMcqsCache = mcqsRes.data; await idbSet('med_mcqs_cache', mcqsRes.data); }
+        if (!mcqsRes.error && mcqsRes.data) {
+          memMcqsCache = mcqsRes.data;
+          await idbSet('med_mcqs_cache', mcqsRes.data);
+          refreshExamBankList();
+        }
         if (!cardsRes.error && cardsRes.data) { memCardsCache = cardsRes.data; await idbSet('med_cards_cache', cardsRes.data); }
       } catch {}
     }
@@ -1075,12 +1088,14 @@
             ${state.examBank.map(q => {
               const subName = state.subjects.find(s => s.id === q.subject_id)?.name || '';
               const done = state.completedSet.has(q.id);
+              const qCount = getCachedMcqs(q.id).length;
               return `
                 <article class="card clickable lecture-card" onclick="${!state.user ? 'requireLoginForQuiz()' : `openExamBankItem('${esc(q.id)}')`}">
                   <div>
                     <div class="space-between">
                       <div class="row" style="gap:5px;">
                         <span class="badge ${!state.user ? 'badge-warn' : (done ? 'badge-success' : '')}">${!state.user ? '🔒 دخول' : (done ? '✓ مكتمل' : 'كويز')}</span>
+                        ${qCount > 0 ? `<span class="badge badge-neutral">${qCount} سؤال</span>` : ''}
                         ${isNewItem(q.created_at) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
                         ${isHighYield(q) ? `<span class="badge badge-hy">⭐</span>` : ''}
                       </div>
@@ -1101,7 +1116,9 @@
     // ================= Subject & Lecture Views (عرض فوري) =================
     function renderSubjectView(app) {
       const s = state.currentSubject;
-      const list = state.lectures.filter(l => l.content_type === state.currentType);
+      const list = state.currentType === 'exam_bank'
+        ? state.lectures.filter(l => l.content_type === 'exam_bank' || hasQuiz(l.id))
+        : state.lectures.filter(l => l.content_type === state.currentType);
       const subStudyLecs = state.lectures.filter(l => l.content_type !== 'exam_bank');
       const subDone = subStudyLecs.filter(l => state.completedSet.has(l.id)).length;
       const pct = subStudyLecs.length > 0 ? Math.round((subDone / subStudyLecs.length) * 100) : 0;
@@ -1122,19 +1139,26 @@
           ${subStudyLecs.length > 0 ? `<div class="progress-wrap"><div class="progress-track"><div class="progress-fill ${pct === 100 ? 'complete' : ''}" style="width:${pct}%"></div></div></div>` : ''}
         </div>
         <div class="tabs" role="tablist">
-          ${CONTENT_TYPES.map(t => `<button class="tab ${state.currentType === t.id ? 'active' : ''}" onclick="state.currentType='${t.id}'; render()">${t.label} <span class="tab-count">${state.lectures.filter(l => l.content_type === t.id).length}</span></button>`).join('')}
+          ${CONTENT_TYPES.map(t => {
+            const count = t.id === 'exam_bank'
+              ? state.lectures.filter(l => l.content_type === 'exam_bank' || hasQuiz(l.id)).length
+              : state.lectures.filter(l => l.content_type === t.id).length;
+            return `<button class="tab ${state.currentType === t.id ? 'active' : ''}" onclick="state.currentType='${t.id}'; render()">${t.label} <span class="tab-count">${count}</span></button>`;
+          }).join('')}
         </div>
         ${list.length === 0 ? `<div class="card empty-state">فارغ</div>` : `
           <div class="grid">
             ${list.map(l => {
               const done = state.completedSet.has(l.id);
-              const isLockedQuiz = l.content_type === 'exam_bank' && !state.user;
+              const isLockedQuiz = (state.currentType === 'exam_bank' || l.content_type === 'exam_bank') && !state.user;
+              const qCount = getCachedMcqs(l.id).length;
               return `
-                <article class="card clickable lecture-card" onclick="${isLockedQuiz ? 'requireLoginForQuiz()' : `openLectureById('${esc(l.id)}')`}">
+                <article class="card clickable lecture-card" onclick="${isLockedQuiz ? 'requireLoginForQuiz()' : (state.currentType === 'exam_bank' ? `openExamBankItem('${esc(l.id)}')` : `openLectureById('${esc(l.id)}')`)}">
                   <div>
                     <div class="space-between">
                       <div class="row" style="gap:5px;">
                         <span class="badge ${isLockedQuiz ? 'badge-warn' : (done ? 'badge-success' : 'badge-neutral')}">${isLockedQuiz ? '🔒 دخول' : (done ? '✓' : '—')}</span>
+                        ${qCount > 0 ? `<span class="badge badge-neutral">${qCount} سؤال</span>` : ''}
                         ${isNewItem(l.created_at) ? `<span class="badge badge-new">جديد ✨</span>` : ''}
                         ${isHighYield(l) ? `<span class="badge badge-hy">⭐</span>` : ''}
                       </div>
@@ -1146,7 +1170,7 @@
                     <div class="card-meta-icons">
                       ${safeUrl(l.pdf_url) ? '<span>📄 PDF</span>' : ''}
                       ${safeUrl(l.video_url) ? '<span>🎥 فيديو</span>' : ''}
-                      ${l.content_type === 'exam_bank' && !safeUrl(l.pdf_url) && !safeUrl(l.video_url) ? '<span>📝 كويز</span>' : ''}
+                      ${(l.content_type === 'exam_bank' || qCount > 0) ? '<span>📝 كويز</span>' : ''}
                     </div>
                     ${isLeader() ? `<div class="leader-actions" onclick="event.stopPropagation()"><button class="btn-sm btn-danger" onclick="deleteLectureById('${esc(l.id)}')">🗑️</button></div>` : ''}
                   </div>
@@ -1586,6 +1610,7 @@
       const lecture_id = await getOrCreateQuizLectureId(); if (!lecture_id) return;
       const { error } = await db.from('mcqs').insert({ lecture_id, question_text, options, correct_option_index: Number(document.getElementById('mcqCorrect').value), explanation: document.getElementById('mcqExpInput').value.trim() || null });
       if (error) return showToast(error.message, true);
+      await syncOfflineBank();
       showToast('تمت الإضافة'); ['mcqQ', 'mcqOpt0', 'mcqOpt1', 'mcqOpt2', 'mcqOpt3', 'mcqExpInput'].forEach(id => document.getElementById(id).value = '');
     }
     async function importMcqsJson() {
@@ -1595,6 +1620,7 @@
       const lecture_id = await getOrCreateQuizLectureId(); if (!lecture_id) return;
       const { error } = await db.from('mcqs').insert(valid.map(q => ({ lecture_id, question_text: q.question_text, options: q.options, correct_option_index: Number(q.correct_option_index), explanation: q.explanation || null })));
       if (error) return showToast(error.message, true);
+      await syncOfflineBank();
       showToast(`تم استيراد ${valid.length} سؤال`); document.getElementById('mcqJsonInput').value = ''; render();
     }
 
@@ -1625,6 +1651,55 @@
       showToast('تم تعديل السؤال ✓'); closeModal(); renderAdminTabContent();
     }
 
+    function openEditQuizModal(id) {
+      const quiz = (window.__adminQuizzesCache || []).find(x => x.id === id);
+      if (!quiz) return;
+      openModal(`
+        <div class="space-between" style="margin-bottom:8px;">
+          <h3 style="margin:0;">✏️ تعديل الكويز</h3>
+          <button class="btn-sm btn-ghost" onclick="closeModal()">✕</button>
+        </div>
+        <label>اسم الكويز</label>
+        <input id="edQuizTitle" value="${esc(quiz.title)}" />
+        <label>المادة</label>
+        <select id="edQuizSub">
+          ${state.subjects.map(s => `<option value="${esc(s.id)}" ${quiz.subject_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+        </select>
+        <label>ملاحظة / وصف (اختياري)</label>
+        <textarea id="edQuizNote" rows="2">${esc(quiz.summary_note || '')}</textarea>
+        <div class="row" style="justify-content:space-between; margin-top:12px;">
+          <button class="btn-sm" onclick="closeModal(); state.adminTab='mcqs'; state.adminSearch=''; render();">❓ عرض الأسئلة</button>
+          <div class="row">
+            <button class="btn-ghost" onclick="closeModal()">إلغاء</button>
+            <button class="btn-primary" onclick="saveEditQuiz('${esc(quiz.id)}')">حفظ التعديل</button>
+          </div>
+        </div>
+      `);
+    }
+    async function saveEditQuiz(id) {
+      const title = document.getElementById('edQuizTitle').value.trim();
+      const subject_id = document.getElementById('edQuizSub').value;
+      const summary_note = document.getElementById('edQuizNote').value.trim() || null;
+      if (!title) return showToast('اكتب اسم الكويز', true);
+      const { error } = await db.from('lectures').update({ title, subject_id, summary_note }).eq('id', id);
+      if (error) return showToast(error.message, true);
+      await loadAllLectures(true);
+      showToast('تم تعديل الكويز ✓');
+      closeModal();
+      renderAdminTabContent();
+    }
+    async function toggleDeleteQuiz(id, isDeleted) {
+      const action = isDeleted ? 'حذف الكويز بالكامل بكل أسئلته' : 'استعادة الكويز بكل أسئلته';
+      if (!confirm(`متأكد من ${action}؟`)) return;
+      await Promise.all([
+        db.from('lectures').update({ is_deleted: isDeleted }).eq('id', id),
+        db.from('mcqs').update({ is_deleted: isDeleted }).eq('lecture_id', id)
+      ]);
+      await Promise.all([loadAllLectures(true), syncOfflineBank()]);
+      showToast(isDeleted ? 'تم حذف الكويز' : 'تمت استعادة الكويز');
+      renderAdminTabContent();
+    }
+
     async function toggleLeaderRole(userId, newRole) {
       if (!isSuperAdmin()) return;
       const { error } = await db.from('profiles').update({ role: newRole }).eq('id', userId);
@@ -1634,7 +1709,16 @@
     function openAdminPanel() { if (!isSuperAdmin()) return; stopQuizTimer(); state.showAdmin = true; state.currentSubject = null; state.currentLecture = null; state.activeQuiz = null; render(); }
     function switchAdminTab(tab) { state.adminTab = tab; state.adminSearch = ''; render(); }
     function renderAdminPanel(app) {
-      const tabs = [{ id: 'subjects', label: '📚 المواد' }, { id: 'lectures', label: '📖 المحاضرات' }, { id: 'mcqs', label: '❓ الأسئلة' }, { id: 'flashcards', label: '🗂️ الكروت' }, { id: 'profiles', label: '👥 المستخدمين' }, { id: 'comments', label: '💬 التعليقات' }, { id: 'meta', label: '⚙️ الكاش' }];
+      const tabs = [
+        { id: 'subjects', label: '📚 المواد' },
+        { id: 'lectures', label: '📖 المحاضرات' },
+        { id: 'quizzes', label: '📝 الكويزات' },
+        { id: 'mcqs', label: '❓ الأسئلة' },
+        { id: 'flashcards', label: '🗂️ الكروت' },
+        { id: 'profiles', label: '👥 المستخدمين' },
+        { id: 'comments', label: '💬 التعليقات' },
+        { id: 'meta', label: '⚙️ الكاش' }
+      ];
       app.innerHTML = `<div class="space-between"><h1 style="margin:0; font-size:1.35rem;">⚙️ الإدارة</h1><button class="btn-sm" onclick="goHome()">→ رجوع</button></div><div class="tabs">${tabs.map(t => `<button class="tab ${state.adminTab === t.id ? 'active' : ''}" onclick="switchAdminTab('${t.id}')">${t.label}</button>`).join('')}</div>${state.adminTab !== 'meta' ? `<input value="${esc(state.adminSearch)}" placeholder="بحث..." oninput="state.adminSearch=this.value; renderAdminTabContent();" style="margin-bottom:14px;" />` : ''}<div id="adminBody"><div class="card loading-card">جاري التحميل...</div></div>`;
       renderAdminTabContent();
     }
@@ -1648,6 +1732,40 @@
       } else if (state.adminTab === 'lectures') {
         const { data: items = [] } = await db.from('lectures').select('*').order('created_at', { ascending: false });
         body.innerHTML = items.filter(l => !q || l.title.toLowerCase().includes(q)).map(l => `<div class="admin-item space-between"><div><strong>${esc(l.title)}</strong> <span class="badge">${esc(l.content_type)}</span></div><button class="btn-sm ${l.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('lectures').update({is_deleted:${!l.is_deleted}}).eq('id','${esc(l.id)}').then(()=>loadAllLectures(true).then(renderAdminTabContent))">${l.is_deleted ? 'استعادة' : 'حذف'}</button></div>`).join('');
+      } else if (state.adminTab === 'quizzes') {
+        const [{ data: allLecs = [] }, { data: allMcqs = [] }] = await Promise.all([
+          db.from('lectures').select('*').order('created_at', { ascending: false }),
+          db.from('mcqs').select('id, lecture_id, is_deleted')
+        ]);
+        const mcqCountMap = {};
+        allMcqs.filter(m => !m.is_deleted).forEach(m => {
+          mcqCountMap[m.lecture_id] = (mcqCountMap[m.lecture_id] || 0) + 1;
+        });
+        const quizItems = allLecs.filter(l => l.content_type === 'exam_bank' || mcqCountMap[l.id] > 0);
+        window.__adminQuizzesCache = quizItems;
+
+        body.innerHTML = quizItems
+          .filter(l => !q || (l.title || '').toLowerCase().includes(q))
+          .map(l => {
+            const subName = state.subjects.find(s => s.id === l.subject_id)?.name || '—';
+            const qCount = mcqCountMap[l.id] || 0;
+            return `
+              <div class="admin-item space-between">
+                <div>
+                  <strong class="auto-dir">${esc(l.title)}</strong>
+                  <div class="row" style="gap:6px; margin-top:4px;">
+                    <span class="badge">${esc(subName)}</span>
+                    <span class="badge badge-warn">${qCount} سؤال</span>
+                    ${l.is_deleted ? `<span class="badge badge-danger">محذوف</span>` : ''}
+                  </div>
+                </div>
+                <div class="row">
+                  <button class="btn-sm" onclick="openEditQuizModal('${esc(l.id)}')">✏️ تعديل</button>
+                  <button class="btn-sm ${l.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="toggleDeleteQuiz('${esc(l.id)}', ${!l.is_deleted})">${l.is_deleted ? 'استعادة' : 'حذف'}</button>
+                </div>
+              </div>
+            `;
+          }).join('') || `<div class="card empty-state">لا توجد كويزات</div>`;
       } else if (state.adminTab === 'mcqs') {
         const { data: mcqs = [] } = await db.from('mcqs').select('*').order('created_at', { ascending: false }).limit(150);
         window.__adminMcqsCache = mcqs;
@@ -1705,9 +1823,7 @@
       if (Array.isArray(cachedSubs) && cachedSubs.length > 0) {
         state.subjects = cachedSubs;
         state.allLectures = Array.isArray(cachedLecs) ? cachedLecs : [];
-        state.examBank = state.allLectures
-          .filter(l => l && l.content_type === 'exam_bank')
-          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        refreshExamBankList();
         state.exams = readJson('med_exams_v1', []);
         try { if (!(await handleHashRoute())) render(); } catch { renderHomeView(document.getElementById('app')); }
       } else {
@@ -1726,6 +1842,7 @@
           syncOfflineBank(),
           syncWrongAnswers()
         ]);
+        refreshExamBankList();
       } catch (err) {
         console.error('Boot sync error:', err);
       }

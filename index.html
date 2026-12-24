@@ -322,7 +322,7 @@
 
     const SUPABASE_URL = 'https://nawrohbdexfrssdzvyhs.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_I2nWW8Gi3u0FsfZEEe6kUQ_Gc3eO1rV';
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 
     // ================= IndexedDB للكاش الكبير =================
     const IDB_NAME = 'med_24_29_db';
@@ -654,13 +654,33 @@
     }
 
     // ================= Auth =================
+    let explicitLogout = false;
+    function restoreCachedIdentity() {
+      const cachedProfile = readJson('med_profile_cache', null);
+      if (cachedProfile?.id && !state.user) {
+        state.user = { id: cachedProfile.id, email: '' };
+        state.profile = cachedProfile;
+      }
+    }
     async function initAuth() {
       try {
         const { data: { session } } = await db.auth.getSession();
         if (session?.user) { state.user = session.user; await loadProfile(); }
-      } catch {}
+        else restoreCachedIdentity();
+      } catch { restoreCachedIdentity(); }
       updateAuthUI();
     }
+    db.auth.onAuthStateChange((event, session) => {
+      if (session?.user) { state.user = session.user; updateAuthUI(); return; }
+      if (event === 'SIGNED_OUT' && !explicitLogout) {
+        restoreCachedIdentity(); updateAuthUI();
+        db.auth.refreshSession().then(({ data }) => { if (data?.session?.user) { state.user = data.session.user; updateAuthUI(); } }).catch(() => {});
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) db.auth.getSession().catch(() => {});
+    });
+    window.addEventListener('online', () => { db.auth.getSession().catch(() => {}); });
     async function loadProfile() {
       if (!state.user) return;
       const cachedProfile = readJson('med_profile_cache', null);
@@ -740,7 +760,7 @@
       showToast('تم إنشاء الحساب'); closeModal();
     }
     async function logout() {
-      stopQuizTimer(); await db.auth.signOut();
+      explicitLogout = true; stopQuizTimer(); await db.auth.signOut(); explicitLogout = false;
       localStorage.removeItem('med_profile_cache');
       localStorage.removeItem('med_active_quiz_resume');
       state.user = null; state.profile = null; state.usersCount = 0; state.showAdmin = false; state.activeQuiz = null;
@@ -809,9 +829,15 @@
       } catch {}
       state.exams = readJson('med_exams_v1', []);
     }
-    async function syncOfflineBank() {
+    async function syncOfflineBank(force = false) {
       if (!navigator.onLine) return;
       try {
+        let bankVer;
+        if (!force && memMcqsCache.length) {
+          const { data: meta } = await db.from('app_meta').select('version_num').eq('key', 'data_version').single();
+          bankVer = meta?.version_num || 1;
+          if (bankVer === Number(localStorage.getItem('med_bank_ver') || 0)) return;
+        }
         const [mcqsRes, cardsRes] = await Promise.all([
           db.from('mcqs').select('*').eq('is_deleted', false),
           db.from('flashcards').select('*').eq('is_deleted', false)
@@ -822,6 +848,7 @@
           refreshExamBankList();
         }
         if (!cardsRes.error && cardsRes.data) { memCardsCache = cardsRes.data; await idbSet('med_cards_cache', cardsRes.data); }
+        if (bankVer !== undefined) localStorage.setItem('med_bank_ver', String(bankVer));
       } catch {}
     }
     function getCachedMcqs(lectureId) { return memMcqsCache.filter(m => m.lecture_id === lectureId); }
@@ -1675,7 +1702,7 @@
       const lecture_id = await getOrCreateQuizLectureId(); if (!lecture_id) return;
       const { error } = await db.from('mcqs').insert({ lecture_id, question_text, options, correct_option_index: Number(document.getElementById('mcqCorrect').value), explanation: document.getElementById('mcqExpInput').value.trim() || null });
       if (error) return showToast(error.message, true);
-      await syncOfflineBank();
+      await syncOfflineBank(true);
       showToast('تمت الإضافة'); ['mcqQ', 'mcqOpt0', 'mcqOpt1', 'mcqOpt2', 'mcqOpt3', 'mcqExpInput'].forEach(id => document.getElementById(id).value = '');
     }
     async function importMcqsJson() {
@@ -1685,7 +1712,7 @@
       const lecture_id = await getOrCreateQuizLectureId(); if (!lecture_id) return;
       const { error } = await db.from('mcqs').insert(valid.map(q => ({ lecture_id, question_text: q.question_text, options: q.options, correct_option_index: Number(q.correct_option_index), explanation: q.explanation || null })));
       if (error) return showToast(error.message, true);
-      await syncOfflineBank();
+      await syncOfflineBank(true);
       showToast(`تم استيراد ${valid.length} سؤال`); document.getElementById('mcqJsonInput').value = ''; render();
     }
 
@@ -1705,7 +1732,7 @@
       const lec = selectedCardLecture(); if (!lec) return;
       const { error } = await db.from('flashcards').insert({ ...lec, front_text, back_text, created_by: state.user.id });
       if (error) return showToast(error.message, true);
-      await syncOfflineBank();
+      await syncOfflineBank(true);
       showToast('تمت إضافة الكارت'); document.getElementById('cardFront').value = ''; document.getElementById('cardBack').value = '';
     }
     async function importFlashcardsJson() {
@@ -1715,7 +1742,7 @@
       const lec = selectedCardLecture(); if (!lec) return;
       const { error } = await db.from('flashcards').insert(valid.map(c => ({ ...lec, front_text: c.front_text, back_text: c.back_text, created_by: state.user.id })));
       if (error) return showToast(error.message, true);
-      await syncOfflineBank();
+      await syncOfflineBank(true);
       showToast(`تم استيراد ${valid.length} كارت`); document.getElementById('cardJsonInput').value = '';
     }
 
@@ -1814,7 +1841,7 @@
         { id: 'comments', label: '💬 التعليقات' },
         { id: 'meta', label: '⚙️ الكاش' }
       ];
-      app.innerHTML = `<div class="space-between"><h1 style="margin:0; font-size:1.35rem;">⚙️ الإدارة</h1><button class="btn-sm" onclick="goHome()">→ رجوع</button></div><div class="tabs">${tabs.map(t => `<button class="tab ${state.adminTab === t.id ? 'active' : ''}" onclick="switchAdminTab('${t.id}')">${t.label}</button>`).join('')}</div>${state.adminTab !== 'meta' ? `<input value="${esc(state.adminSearch)}" placeholder="بحث..." oninput="state.adminSearch=this.value; renderAdminTabContent();" style="margin-bottom:14px;" />` : ''}<div id="adminBody"><div class="card loading-card">جاري التحميل...</div></div>`;
+      app.innerHTML = `<div class="space-between"><h1 style="margin:0; font-size:1.35rem;">⚙️ الإدارة</h1><button class="btn-sm" onclick="goHome()">→ رجوع</button></div><div class="tabs">${tabs.map(t => `<button class="tab ${state.adminTab === t.id ? 'active' : ''}" onclick="switchAdminTab('${t.id}')">${t.label}</button>`).join('')}</div>${state.adminTab !== 'meta' ? `<input value="${esc(state.adminSearch)}" placeholder="بحث..." oninput="state.adminSearch=this.value; clearTimeout(window.__adminT); window.__adminT=setTimeout(renderAdminTabContent,250);" style="margin-bottom:14px;" />` : ''}<div id="adminBody"><div class="card loading-card">جاري التحميل...</div></div>`;
       renderAdminTabContent();
     }
     async function renderAdminTabContent() {
@@ -1932,8 +1959,8 @@
         await initAuth();
         await processSyncQueue();
         await Promise.all([
-          loadSubjects(true),
-          loadAllLectures(true),
+          loadSubjects(),
+          loadAllLectures(),
           loadExams(),
           syncOfflineBank(),
           syncWrongAnswers()

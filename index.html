@@ -1245,7 +1245,7 @@
             </div>
             ${l.summary_note ? `<div style="margin-top:14px; padding:12px 14px; background:var(--surface-inset); border:1px solid var(--border); border-radius:var(--radius-sm);" class="auto-dir">${esc(l.summary_note)}</div>` : ''}
             <div class="row" style="margin-top:16px;">
-              ${pdfUrl ? `<a class="btn btn-primary" href="${esc(pdfUrl)}" target="_blank" rel="noopener noreferrer">📄 PDF</a><button class="btn" onclick="downloadLecturePdf('${esc(l.id)}')">📥 تحميل</button>` : ''}
+              ${pdfUrl ? `<button class="btn btn-primary" onclick="openLecturePdf('${esc(l.id)}')">📄 PDF</button><button class="btn" onclick="downloadLecturePdf('${esc(l.id)}')">📥 تحميل</button>` : ''}
               ${backupUrl ? `<a class="btn" href="${esc(backupUrl)}" target="_blank" rel="noopener noreferrer">🔗 بديل</a>` : ''}
               ${videoUrl ? `<a class="btn" href="${esc(videoUrl)}" target="_blank" rel="noopener noreferrer">🎥 فيديو</a>` : ''}
               ${mcqs.length > 0 ? `<button class="btn-success" onclick="${state.user ? 'launchActiveLectureQuiz()' : 'requireLoginForQuiz()'}">${state.user ? '📝' : '🔒'} كويز (${mcqs.length})</button>` : ''}
@@ -1266,7 +1266,7 @@
         `;
       };
 
-      draw([]);
+      draw(readJson('med_comments_' + l.id, []));
       if (!navigator.onLine) return;
 
       const [commentsRes, mcqsRes, cardsRes] = await Promise.allSettled([
@@ -1276,10 +1276,26 @@
       ]);
       if (state.currentLecture?.id !== l.id) return;
 
-      const comments = commentsRes.status === 'fulfilled' ? (commentsRes.value.data || []) : [];
+      const comments = commentsRes.status === 'fulfilled' ? (commentsRes.value.data || []) : readJson('med_comments_' + l.id, []);
+      if (commentsRes.status === 'fulfilled') { try { localStorage.setItem('med_comments_' + l.id, JSON.stringify(comments)); } catch {} }
       if (mcqsRes.status === 'fulfilled' && mcqsRes.value.data) activeLectureCache.mcqs = mcqsRes.value.data;
       if (cardsRes.status === 'fulfilled' && cardsRes.value.data) activeLectureCache.cards = cardsRes.value.data;
       draw(comments);
+    }
+
+
+    async function openLecturePdf(lecId) {
+      const l = state.allLectures.find(x => x.id === lecId) || state.currentLecture;
+      const url = safeUrl(l?.pdf_url); if (!url) return showToast('رابط غير صالح', true);
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw 0;
+        const blobUrl = URL.createObjectURL(await res.blob());
+        window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      } catch {
+        if (!navigator.onLine) return showToast('الملف مش محفوظ على جهازك وانت أوفلاين', true);
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
     }
 
     function downloadLecturePdf(lecId) {
@@ -1877,6 +1893,7 @@
     }
 
     // ================= Boot (مُحصّن ضد الكاش القديم) =================
+    if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
     (async () => {
       let cachedLecs = [], cachedMcqs = [], cachedCards = [];
       try {

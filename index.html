@@ -1794,7 +1794,7 @@
 
     async function renderLeaderCardForm() {
       const { data: allLecs } = await db.from('lectures').select('id, title, subject_id').eq('is_deleted', false).order('created_at', { ascending: false });
-      document.getElementById('leaderBody').innerHTML = `<label>المحاضرة</label><select id="cardLec">${(allLecs || []).map(l => `<option value="${esc(l.id)}" data-subject="${esc(l.subject_id || '')}">${esc(l.title)}</option>`).join('')}</select><label>وجه الكارت (السؤال)</label><textarea id="cardFront" rows="2"></textarea><label>ظهر الكارت (الإجابة)</label><textarea id="cardBack" rows="2"></textarea><button class="btn-primary" onclick="addFlashcard()">إضافة كارت</button><hr style="border-color:var(--border); margin:14px 0;" /><textarea id="cardJsonInput" rows="4" placeholder='[{"front_text":"...","back_text":"..."}]'></textarea><button class="btn-success" onclick="importFlashcardsJson()">📥 استيراد JSON</button>`;
+      document.getElementById('leaderBody').innerHTML = `<label>المحاضرة</label><select id="cardLec">${(allLecs || []).map(l => `<option value="${esc(l.id)}" data-subject="${esc(l.subject_id || '')}">${esc(l.title)}</option>`).join('')}</select><label>وجه الكارت (السؤال)</label><textarea id="cardFront" rows="2"></textarea><label>ظهر الكارت (الإجابة)</label><textarea id="cardBack" rows="2"></textarea><button class="btn-primary" onclick="addFlashcard()">إضافة كارت</button><hr style="border-color:var(--border); margin:14px 0;" /><textarea id="cardJsonInput" rows="4" placeholder='[{"front_text":"...","back_text":"..."}]'></textarea><button class="btn-success" onclick="importFlashcardsJson()">📥 استيراد JSON</button><hr style="border-color:var(--border); margin:14px 0;" /><label>استيراد من Anki (.apkg)</label><input id="cardApkgInput" type="file" accept=".apkg" /><button class="btn-success" onclick="importFlashcardsApkg()">📥 استيراد APKG</button><div class="muted" style="margin-top:6px;">الكروت هتتضاف للمحاضرة المختارة فوق. الصور والصوت مش بيتنقلوا، النص بس.</div>`;
     }
     function selectedCardLecture() {
       const sel = document.getElementById('cardLec');
@@ -1821,6 +1821,50 @@
       showToast(`تم استيراد ${valid.length} كارت`); document.getElementById('cardJsonInput').value = '';
     }
 
+    function loadScriptOnce(src) {
+      return new Promise((resolve, reject) => {
+        if (document.querySelector(`script[src="${src}"]`)) return resolve();
+        const el = document.createElement('script');
+        el.src = src; el.onload = resolve; el.onerror = reject;
+        document.head.appendChild(el);
+      });
+    }
+    function cleanAnkiField(html) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<img[^>]*>/gi, '').replace(/\[sound:[^\]]*\]/g, '');
+      return tmp.textContent.replace(/\{\{c\d+::([^}:]+)(?:::[^}]*)?\}\}/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
+    }
+    async function importFlashcardsApkg() {
+      const file = document.getElementById('cardApkgInput')?.files?.[0];
+      if (!file) return showToast('اختر ملف .apkg أولاً', true);
+      const lec = selectedCardLecture(); if (!lec) return;
+      showToast('جاري قراءة الملف...');
+      try {
+        await loadScriptOnce('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
+        await loadScriptOnce('https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js');
+        const zip = await JSZip.loadAsync(file);
+        const entry = zip.file('collection.anki21') || zip.file('collection.anki2');
+        if (!entry) return showToast('الملف مش APKG صالح', true);
+        const SQL = await initSqlJs({ locateFile: () => 'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.wasm' });
+        const dbFile = new SQL.Database(new Uint8Array(await entry.async('arraybuffer')));
+        const res = dbFile.exec('SELECT flds FROM notes');
+        dbFile.close();
+        const rows = res[0]?.values || [];
+        const cards = rows.map(r => {
+          const fields = String(r[0] || '').split('\x1f').map(cleanAnkiField).filter(Boolean);
+          return fields.length >= 2 ? { front_text: fields[0], back_text: fields.slice(1).join('\n') } : null;
+        }).filter(Boolean);
+        if (!cards.length) return showToast('لا توجد كروت نصية في الملف', true);
+        if (!confirm(`هيتم استيراد ${cards.length} كارت للمحاضرة المختارة. أكمل؟`)) return;
+        for (let i = 0; i < cards.length; i += 200) {
+          const { error } = await db.from('flashcards').insert(cards.slice(i, i + 200).map(c => ({ ...lec, ...c, created_by: state.user.id })));
+          if (error) return showToast(error.message, true);
+        }
+        await syncOfflineBank(true);
+        showToast(`تم استيراد ${cards.length} كارت من Anki`);
+        document.getElementById('cardApkgInput').value = '';
+      } catch (e) { showToast('تعذر قراءة الملف: ' + (e.message || e), true); }
+    }
     function openEditMcqModal(id) {
       const m = (window.__adminMcqsCache || []).find(x => x.id === id);
       if (!m) return;

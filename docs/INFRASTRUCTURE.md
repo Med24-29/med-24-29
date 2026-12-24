@@ -32,7 +32,7 @@ students see unless a change is intentional.
 
 ## Next infrastructure work
 
-- Capture a full baseline schema snapshot so the database can be rebuilt.
+- Keep `supabase/baseline.sql` refreshed after schema changes (see `docs/BACKUP_RECOVERY.md`).
 - Add chapters inside subjects with a migration and backward-compatible reads.
 - Split the single HTML file into modules without changing behavior.
 - Load MCQs and flashcards by subject/chapter instead of all at once.

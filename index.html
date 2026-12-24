@@ -1577,6 +1577,7 @@
           <button class="tab active" data-ltab="sub" onclick="switchLeaderTab('sub')">+ مادة</button>
           <button class="tab" data-ltab="lec" onclick="switchLeaderTab('lec')">+ محاضرة</button>
           <button class="tab" data-ltab="mcq" onclick="switchLeaderTab('mcq')">+ MCQ</button>
+          <button class="tab" data-ltab="card" onclick="switchLeaderTab('card')">+ كروت</button>
         </div>
         <div id="leaderBody"></div>
       `);
@@ -1587,6 +1588,7 @@
       if (tab === 'sub') renderLeaderSubjectForm();
       else if (tab === 'lec') renderLeaderLectureForm();
       else if (tab === 'mcq') renderLeaderMcqForm();
+      else if (tab === 'card') renderLeaderCardForm();
     }
     function renderLeaderSubjectForm() {
       document.getElementById('leaderBody').innerHTML = `<label>اسم المادة</label><input id="subName" /><label>الكود</label><input id="subCode" /><label>الترم</label><input id="subTerm" /><button class="btn-primary" onclick="addSubject()">إضافة</button>`;
@@ -1669,6 +1671,36 @@
       if (error) return showToast(error.message, true);
       await syncOfflineBank();
       showToast(`تم استيراد ${valid.length} سؤال`); document.getElementById('mcqJsonInput').value = ''; render();
+    }
+
+
+    async function renderLeaderCardForm() {
+      const { data: allLecs } = await db.from('lectures').select('id, title, subject_id').eq('is_deleted', false).order('created_at', { ascending: false });
+      document.getElementById('leaderBody').innerHTML = `<label>المحاضرة</label><select id="cardLec">${(allLecs || []).map(l => `<option value="${esc(l.id)}" data-subject="${esc(l.subject_id || '')}">${esc(l.title)}</option>`).join('')}</select><label>وجه الكارت (السؤال)</label><textarea id="cardFront" rows="2"></textarea><label>ظهر الكارت (الإجابة)</label><textarea id="cardBack" rows="2"></textarea><button class="btn-primary" onclick="addFlashcard()">إضافة كارت</button><hr style="border-color:var(--border); margin:14px 0;" /><textarea id="cardJsonInput" rows="4" placeholder='[{"front_text":"...","back_text":"..."}]'></textarea><button class="btn-success" onclick="importFlashcardsJson()">📥 استيراد JSON</button>`;
+    }
+    function selectedCardLecture() {
+      const sel = document.getElementById('cardLec');
+      if (!sel || !sel.value) { showToast('اختر محاضرة أولاً', true); return null; }
+      return { lecture_id: sel.value, subject_id: sel.selectedOptions[0]?.dataset.subject || null };
+    }
+    async function addFlashcard() {
+      const front_text = document.getElementById('cardFront').value.trim(), back_text = document.getElementById('cardBack').value.trim();
+      if (!front_text || !back_text) return showToast('أكمل وجه الكارت وظهره', true);
+      const lec = selectedCardLecture(); if (!lec) return;
+      const { error } = await db.from('flashcards').insert({ ...lec, front_text, back_text, created_by: state.user.id });
+      if (error) return showToast(error.message, true);
+      await syncOfflineBank();
+      showToast('تمت إضافة الكارت'); document.getElementById('cardFront').value = ''; document.getElementById('cardBack').value = '';
+    }
+    async function importFlashcardsJson() {
+      let parsed; try { parsed = JSON.parse(document.getElementById('cardJsonInput').value.trim()); if (!Array.isArray(parsed)) throw 0; } catch { return showToast('JSON غير صحيح', true); }
+      const valid = parsed.filter(c => c.front_text && c.back_text);
+      if (!valid.length) return showToast('لا توجد كروت صالحة', true);
+      const lec = selectedCardLecture(); if (!lec) return;
+      const { error } = await db.from('flashcards').insert(valid.map(c => ({ ...lec, front_text: c.front_text, back_text: c.back_text, created_by: state.user.id })));
+      if (error) return showToast(error.message, true);
+      await syncOfflineBank();
+      showToast(`تم استيراد ${valid.length} كارت`); document.getElementById('cardJsonInput').value = '';
     }
 
     function openEditMcqModal(id) {

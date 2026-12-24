@@ -761,10 +761,15 @@
     }
     function updateAuthUI() {
       const hasUser = !!state.user;
+      if (hasUser && !state.profile) {
+        const cached = readJson('med_profile_cache', null);
+        if (cached && cached.id === state.user.id) state.profile = cached;
+      }
+      const displayName = hasUser ? (state.profile?.full_name || '') : '';
       document.getElementById('authBtn').classList.toggle('hidden', hasUser);
       document.getElementById('logoutBtn').classList.toggle('hidden', !hasUser);
-      document.getElementById('userBadge').classList.toggle('hidden', !hasUser);
-      if (hasUser) document.getElementById('userBadge').textContent = state.profile?.full_name || (state.user.email ? state.user.email.split('@')[0] : '');
+      document.getElementById('userBadge').classList.toggle('hidden', !displayName);
+      if (displayName) document.getElementById('userBadge').textContent = displayName;
       document.getElementById('leaderBtn').classList.toggle('hidden', !isLeader());
       document.getElementById('adminBtn').classList.toggle('hidden', !isSuperAdmin());
     }

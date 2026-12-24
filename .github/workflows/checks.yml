@@ -1,0 +1,39 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Required files exist
+        run: |
+          test -f index.html
+          test -f manifest.json
+          test -f sw.js
+      - name: Manifest is valid JSON
+        run: python3 -m json.tool manifest.json > /dev/null
+      - name: Service worker syntax
+        run: node --check sw.js
+      - name: Inline script syntax
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess, tempfile
+          html = pathlib.Path('index.html').read_text(encoding='utf-8')
+          blocks = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', html, re.S | re.I)
+          print(f'{len(blocks)} inline script block(s)')
+          for i, block in enumerate(blocks):
+              if not block.strip():
+                  continue
+              with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f:
+                  f.write(block)
+                  path = f.name
+              result = subprocess.run(['node', '--check', path], capture_output=True, text=True)
+              if result.returncode:
+                  print(f'Inline script block {i} failed syntax check')
+                  print(result.stderr)
+                  raise SystemExit(1)
+          PY

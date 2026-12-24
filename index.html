@@ -524,8 +524,15 @@
     }
     function buildDeepLink(type, id) { return `${location.origin}${location.pathname}#${type}=${encodeURIComponent(id)}`; }
     function copyDeepLink(type, id) { copyText(buildDeepLink(type, id), '🔗 تم نسخ الرابط'); }
+    let navigatingFromHistory = false;
     function setUrlHash(type, id) {
-      try { history.replaceState(null, '', type && id ? `#${type}=${encodeURIComponent(id)}` : location.pathname + location.search); } catch {}
+      const target = type && id ? `#${type}=${encodeURIComponent(id)}` : location.pathname + location.search;
+      const current = location.pathname + location.search + location.hash;
+      const targetFull = target.startsWith('#') ? location.pathname + location.search + target : target;
+      try {
+        if (navigatingFromHistory || current === targetFull) history.replaceState(null, '', target);
+        else history.pushState(null, '', target);
+      } catch {}
     }
 
     function getNormalizedStreak() {
@@ -965,14 +972,24 @@
     }
     async function handleHashRoute() {
       const raw = (location.hash || '').replace(/^#/, '');
-      const eq = raw.indexOf('='); if (eq === -1) return false;
+      const eq = raw.indexOf('=');
+      if (eq === -1) {
+        if (state.currentSubject || state.currentLecture || state.activeQuiz || state.showAdmin) {
+          stopQuizTimer(); state.showAdmin = false; state.currentSubject = null; state.currentLecture = null; state.activeQuiz = null;
+          render(); return true;
+        }
+        return false;
+      }
       const key = raw.slice(0, eq), val = decodeURIComponent(raw.slice(eq + 1)); if (!val) return false;
       if (key === 'subject') { const s = state.subjects.find(x => x.id === val); if (s) { await openSubject(s); return true; } }
       else if (key === 'lecture') { const l = state.allLectures.find(x => x.id === val); if (l) { openLectureById(l.id); return true; } }
       else if (key === 'quiz') { const q = state.examBank.find(x => x.id === val) || state.allLectures.find(x => x.id === val); if (q) { if (!state.user) requireLoginForQuiz(); else await openExamBankItem(q.id); return true; } }
       return false;
     }
-    window.addEventListener('hashchange', () => { handleHashRoute(); });
+    window.addEventListener('hashchange', async () => {
+      navigatingFromHistory = true;
+      try { await handleHashRoute(); } finally { navigatingFromHistory = false; }
+    });
 
     function render() {
       const app = document.getElementById('app');

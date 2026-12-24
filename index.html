@@ -599,16 +599,32 @@
       }
       saveWrongAnswers(list.slice(0, 300));
       if (state.user) {
-        if (navigator.onLine) db.from('wrong_answers').upsert({ ...payload, user_id: state.user.id }, { onConflict: 'user_id,q_key' }).catch(() => enqueueSync({ type: 'wrong_upsert', payload }));
-        else enqueueSync({ type: 'wrong_upsert', payload });
+        if (navigator.onLine) {
+          db.from('wrong_answers')
+            .upsert({ ...payload, user_id: state.user.id }, { onConflict: 'user_id,q_key' })
+            .then(({ error }) => {
+              if (error) enqueueSync({ type: 'wrong_upsert', payload });
+            });
+        } else {
+          enqueueSync({ type: 'wrong_upsert', payload });
+        }
       }
     }
 
     function removeWrongAnswerByKey(qKey) {
       saveWrongAnswers(getWrongAnswers().filter(item => item.key !== qKey && item.id !== qKey));
       if (state.user) {
-        if (navigator.onLine) db.from('wrong_answers').delete().eq('user_id', state.user.id).eq('q_key', qKey).catch(() => enqueueSync({ type: 'wrong_del', q_key: qKey }));
-        else enqueueSync({ type: 'wrong_del', q_key: qKey });
+        if (navigator.onLine) {
+          db.from('wrong_answers')
+            .delete()
+            .eq('user_id', state.user.id)
+            .eq('q_key', qKey)
+            .then(({ error }) => {
+              if (error) enqueueSync({ type: 'wrong_del', q_key: qKey });
+            });
+        } else {
+          enqueueSync({ type: 'wrong_del', q_key: qKey });
+        }
       }
     }
 
@@ -616,8 +632,16 @@
       if (!confirm('متأكد من مسح كل الأسئلة من بنك غلطاتي؟')) return;
       saveWrongAnswers([]);
       if (state.user) {
-        if (navigator.onLine) db.from('wrong_answers').delete().eq('user_id', state.user.id).catch(() => enqueueSync({ type: 'wrong_clear' }));
-        else enqueueSync({ type: 'wrong_clear' });
+        if (navigator.onLine) {
+          db.from('wrong_answers')
+            .delete()
+            .eq('user_id', state.user.id)
+            .then(({ error }) => {
+              if (error) enqueueSync({ type: 'wrong_clear' });
+            });
+        } else {
+          enqueueSync({ type: 'wrong_clear' });
+        }
       }
       render();
     }
@@ -1262,14 +1286,30 @@
       if (state.completedSet.has(lecId)) {
         state.completedSet.delete(lecId);
         if (state.user) {
-          if (navigator.onLine) db.from('student_progress').delete().eq('user_id', state.user.id).eq('lecture_id', lecId).catch(() => enqueueSync({ type: 'progress_del', lecture_id: lecId }));
-          else enqueueSync({ type: 'progress_del', lecture_id: lecId });
+          if (navigator.onLine) {
+            db.from('student_progress')
+              .delete()
+              .eq('user_id', state.user.id)
+              .eq('lecture_id', lecId)
+              .then(({ error }) => {
+                if (error) enqueueSync({ type: 'progress_del', lecture_id: lecId });
+              });
+          } else {
+            enqueueSync({ type: 'progress_del', lecture_id: lecId });
+          }
         }
       } else {
         state.completedSet.add(lecId); recordStudyAction(1);
         if (state.user) {
-          if (navigator.onLine) db.from('student_progress').upsert({ user_id: state.user.id, lecture_id: lecId, is_completed: true }).catch(() => enqueueSync({ type: 'progress_add', lecture_id: lecId }));
-          else enqueueSync({ type: 'progress_add', lecture_id: lecId });
+          if (navigator.onLine) {
+            db.from('student_progress')
+              .upsert({ user_id: state.user.id, lecture_id: lecId, is_completed: true })
+              .then(({ error }) => {
+                if (error) enqueueSync({ type: 'progress_add', lecture_id: lecId });
+              });
+          } else {
+            enqueueSync({ type: 'progress_add', lecture_id: lecId });
+          }
         }
       }
       localStorage.setItem('med_completed_lectures', JSON.stringify([...state.completedSet]));

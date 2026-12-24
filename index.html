@@ -1794,7 +1794,7 @@
 
     async function renderLeaderCardForm() {
       const { data: allLecs } = await db.from('lectures').select('id, title, subject_id').eq('is_deleted', false).order('created_at', { ascending: false });
-      document.getElementById('leaderBody').innerHTML = `<label>المحاضرة</label><select id="cardLec">${(allLecs || []).map(l => `<option value="${esc(l.id)}" data-subject="${esc(l.subject_id || '')}">${esc(l.title)}</option>`).join('')}</select><label>وجه الكارت (السؤال)</label><textarea id="cardFront" rows="2"></textarea><label>ظهر الكارت (الإجابة)</label><textarea id="cardBack" rows="2"></textarea><button class="btn-primary" onclick="addFlashcard()">إضافة كارت</button><hr style="border-color:var(--border); margin:14px 0;" /><textarea id="cardJsonInput" rows="4" placeholder='[{"front_text":"...","back_text":"..."}]'></textarea><button class="btn-success" onclick="importFlashcardsJson()">📥 استيراد JSON</button><hr style="border-color:var(--border); margin:14px 0;" /><label>استيراد من Anki (.apkg)</label><input id="cardApkgInput" type="file" accept=".apkg" /><button class="btn-success" onclick="importFlashcardsApkg()">📥 استيراد APKG</button><div class="muted" style="margin-top:6px;">الكروت وصورها هيتضافوا للمحاضرة المختارة فوق. الصوت بس اللي مش بيتنقل.</div>`;
+      document.getElementById('leaderBody').innerHTML = `<label>المحاضرة</label><select id="cardLec">${(allLecs || []).map(l => `<option value="${esc(l.id)}" data-subject="${esc(l.subject_id || '')}">${esc(l.title)}</option>`).join('')}</select><label>وجه الكارت (السؤال)</label><textarea id="cardFront" rows="2"></textarea><label>ظهر الكارت (الإجابة)</label><textarea id="cardBack" rows="2"></textarea><button class="btn-primary" onclick="addFlashcard()">إضافة كارت</button><hr style="border-color:var(--border); margin:14px 0;" /><textarea id="cardJsonInput" rows="4" placeholder='[{"front_text":"...","back_text":"..."}]'></textarea><button class="btn-success" onclick="importFlashcardsJson()">📥 استيراد JSON</button><hr style="border-color:var(--border); margin:14px 0;" /><label>استيراد من Anki (.apkg)</label><input id="cardApkgInput" type="file" accept=".apkg" /><button class="btn-success" onclick="importFlashcardsApkg()">📥 استيراد APKG</button><div class="muted" style="margin-top:6px;">الكروت وصورها وصوتها هيتضافوا للمحاضرة المختارة فوق، والمكرر بيتخطى تلقائيًا.</div>`;
     }
     function selectedCardLecture() {
       const sel = document.getElementById('cardLec');
@@ -1822,7 +1822,15 @@
     }
 
     function renderCardText(text) {
-      return esc(text || '').replace(/\[\[img:(https:\/\/[^\]]+)\]\]/g, '<img src="$1" loading="lazy" style="max-width:100%; border-radius:10px; margin:8px 0;" />').replace(/\n/g, '<br />');
+      let html = esc(text || '');
+      html = html.replace(/\[\[occlusion:(https:\/\/[^|\]]+)\|([0-9.,;]+)\|([0-9.,;]*)\]\]/g, (m, url, active, others) => {
+        const rect = (r, bg) => { const [l, t, w, h] = r.split(',').map(Number); return `<div style="position:absolute; left:${l * 100}%; top:${t * 100}%; width:${w * 100}%; height:${h * 100}%; background:${bg}; border-radius:3px;"></div>`; };
+        const boxes = (others ? others.split(';').filter(Boolean).map(r => rect(r, 'var(--card-hover)')).join('') : '') + rect(active, 'var(--warn)');
+        return `<div style="position:relative; display:inline-block; max-width:100%; margin:8px 0;" onclick="event.stopPropagation()"><img src="${url}" loading="lazy" style="max-width:100%; display:block; border-radius:10px;" />${boxes}</div>`;
+      });
+      html = html.replace(/\[\[img:(https:\/\/[^\]]+)\]\]/g, '<img src="$1" loading="lazy" onclick="event.stopPropagation()" style="max-width:100%; max-height:320px; border-radius:10px; margin:8px 0;" />');
+      html = html.replace(/\[\[audio:(https:\/\/[^\]]+)\]\]/g, '<audio controls preload="none" src="$1" onclick="event.stopPropagation()" style="width:100%; margin:8px 0;"></audio>');
+      return html.replace(/\n/g, '<br />');
     }
     function loadScriptOnce(src) {
       return new Promise((resolve, reject) => {
@@ -1834,12 +1842,17 @@
     }
     function cleanAnkiField(html) {
       const tmp = document.createElement('div');
-      tmp.innerHTML = String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<img[^>]*src=["']([^"']+)["'][^>]*>/gi, ' [[imgfile:$1]] ').replace(/\[sound:[^\]]*\]/g, '');
-      return tmp.textContent.replace(/\{\{c\d+::([^}:]+)(?:::[^}]*)?\}\}/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
+      tmp.innerHTML = String(html || '')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(p|div|li|tr)>/gi, '\n')
+        .replace(/<img[^>]*src=["']([^"']+)["'][^>]*>/gi, ' [[imgfile:$1]] ')
+        .replace(/\[sound:([^\]]+)\]/g, ' [[audiofile:$1]] ');
+      return tmp.textContent.replace(/\{\{c\d+::([^}:]+)(?:::[^}]*)?\}\}/g, '$1').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
     }
     async function importFlashcardsApkg() {
       const file = document.getElementById('cardApkgInput')?.files?.[0];
       if (!file) return showToast('اختر ملف .apkg أولاً', true);
+      if (file.size > 100 * 1024 * 1024) return showToast('الملف أكبر من 100MB', true);
       const lec = selectedCardLecture(); if (!lec) return;
       showToast('جاري قراءة الملف...');
       try {
@@ -1859,45 +1872,78 @@
         const res = dbFile.exec('SELECT flds FROM notes');
         dbFile.close();
         const rows = res[0]?.values || [];
-        const cards = rows.map(r => {
-          const raw = String(r[0] || '');
-          if (raw.includes('image-occlusion')) return null;
-          const fields = raw.split('\x1f').map(cleanAnkiField).filter(Boolean);
-          if (!fields.length) return null;
-          if (fields.length >= 2) return { front_text: fields[0], back_text: fields.slice(1).join('\n') };
-          const cloze = raw.split('\x1f')[0];
-          if (!/\{\{c\d+::/.test(cloze)) return null;
-          const front = cleanAnkiField(cloze.replace(/\{\{c\d+::[^}:]+(?:::[^}]*)?\}\}/g, '[...]'));
-          return { front_text: front, back_text: fields[0] };
-        }).filter(Boolean);
-        if (!cards.length) return showToast('لا توجد كروت في الملف', true);
-        const imgNames = [...new Set(cards.flatMap(c => [...(c.front_text + c.back_text).matchAll(/\[\[imgfile:([^\]]+)\]\]/g)].map(m => m[1])))];
-        if (!confirm(`هيتم استيراد ${cards.length} كارت${imgNames.length ? ` و${imgNames.length} صورة` : ''} للمحاضرة المختارة. أكمل؟`)) return;
-        if (imgNames.length) {
-          showToast('جاري رفع الصور...');
+        let cards = [];
+        for (const r of rows) {
+          const rawFields = String(r[0] || '').split('\x1f');
+          const raw = rawFields.join('\x1f');
+          if (raw.includes('image-occlusion')) {
+            const imgName = (raw.match(/<img[^>]*src=["']([^"']+)["']/) || [])[1];
+            const rects = [...rawFields[0].matchAll(/\{\{c(\d+)::image-occlusion:rect:left=([\d.]+):top=([\d.]+):width=([\d.]+):height=([\d.]+)/g)];
+            const extra = rawFields.slice(2).map(cleanAnkiField).filter(Boolean).join('\n');
+            if (!imgName || !rects.length) continue;
+            for (const m of rects) {
+              const active = [m[2], m[3], m[4], m[5]].join(',');
+              const others = rects.filter(x => x !== m).map(x => [x[2], x[3], x[4], x[5]].join(',')).join(';');
+              cards.push({ front_text: `[[occlusionfile:${imgName}|${active}|${others}]]`, back_text: `[[imgfile:${imgName}]]${extra ? '\n' + extra : ''}` });
+            }
+            continue;
+          }
+          const fields = rawFields.map(cleanAnkiField).filter(Boolean);
+          if (!fields.length) continue;
+          const clozeNums = [...new Set([...rawFields[0].matchAll(/\{\{c(\d+)::/g)].map(m => m[1]))];
+          if (clozeNums.length && fields.length === 1) {
+            for (const n of clozeNums) {
+              const front = cleanAnkiField(rawFields[0].replace(new RegExp(`\\{\\{c${n}::[^}:]+(?:::[^}]*)?\\}\\}`, 'g'), '[...]'));
+              cards.push({ front_text: front, back_text: fields[0] });
+            }
+          } else if (fields.length >= 2) {
+            cards.push({ front_text: fields[0], back_text: fields.slice(1).join('\n') });
+          }
+        }
+        // dedupe within file and against existing cards on this lecture
+        const seen = new Set();
+        cards = cards.filter(c => { const k = c.front_text + '\x1f' + c.back_text; if (seen.has(k)) return false; seen.add(k); return true; });
+        const { data: existing } = await db.from('flashcards').select('front_text, back_text').eq('lecture_id', lec.lecture_id).eq('is_deleted', false);
+        const existingKeys = new Set((existing || []).map(c => c.front_text + '\x1f' + c.back_text));
+        const beforeDedupe = cards.length;
+        cards = cards.filter(c => !existingKeys.has(c.front_text + '\x1f' + c.back_text));
+        if (!cards.length) return showToast(beforeDedupe ? 'كل الكروت موجودة أصلًا في المحاضرة دي' : 'لا توجد كروت في الملف', true);
+        const mediaNames = [...new Set(cards.flatMap(c => [...(c.front_text + c.back_text).matchAll(/\[\[(?:imgfile|audiofile|occlusionfile):([^|\]]+)/g)].map(m => m[1])))];
+        if (!confirm(`هيتم استيراد ${cards.length} كارت${mediaNames.length ? ` و${mediaNames.length} ملف ميديا` : ''}${beforeDedupe > cards.length ? ` (و${beforeDedupe - cards.length} مكرر هيتخطى)` : ''} للمحاضرة المختارة. أكمل؟`)) return;
+        if (mediaNames.length) {
+          showToast('جاري رفع الميديا...');
           let mediaMap = {};
           try { mediaMap = JSON.parse(await zip.file('media').async('string')); } catch {}
           const nameToKey = Object.fromEntries(Object.entries(mediaMap).map(([k, v]) => [v, k]));
           const urlByName = {};
-          for (const name of imgNames) {
+          for (const name of mediaNames) {
             const key = nameToKey[name];
             const mediaEntry = key !== undefined ? zip.file(key) : zip.file(name);
             if (!mediaEntry) continue;
-            const ext = (name.split('.').pop() || 'png').toLowerCase().replace('jpg', 'jpeg');
-            const blob = new Blob([await mediaEntry.async('arraybuffer')], { type: 'image/' + ext });
-            const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext === 'jpeg' ? 'jpg' : ext}`;
-            const { error: upErr } = await db.storage.from('flashcard-images').upload(path, blob);
-            if (upErr) return showToast('تعذر رفع صورة: ' + upErr.message, true);
+            const buf = await mediaEntry.async('arraybuffer');
+            if (buf.byteLength > 5 * 1024 * 1024) continue;
+            const ext = (name.split('.').pop() || 'png').toLowerCase();
+            const mime = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4' }[ext];
+            if (!mime) continue;
+            const hashBuf = await crypto.subtle.digest('SHA-256', buf);
+            const hash = [...new Uint8Array(hashBuf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+            const path = `${hash}.${ext}`;
+            const { error: upErr } = await db.storage.from('flashcard-images').upload(path, new Blob([buf], { type: mime }), { upsert: true });
+            if (upErr) return showToast('تعذر رفع ميديا: ' + upErr.message, true);
             urlByName[name] = db.storage.from('flashcard-images').getPublicUrl(path).data.publicUrl;
           }
           cards.forEach(c => {
-            const sub = t => t.replace(/\[\[imgfile:([^\]]+)\]\]/g, (m, n) => urlByName[n] ? `[[img:${urlByName[n]}]]` : '');
+            const sub = t => t
+              .replace(/\[\[occlusionfile:([^|\]]+)\|/g, (m, n) => urlByName[n] ? `[[occlusion:${urlByName[n]}|` : '')
+              .replace(/\[\[imgfile:([^\]]+)\]\]/g, (m, n) => urlByName[n] ? `[[img:${urlByName[n]}]]` : '')
+              .replace(/\[\[audiofile:([^\]]+)\]\]/g, (m, n) => urlByName[n] ? `[[audio:${urlByName[n]}]]` : '');
             c.front_text = sub(c.front_text); c.back_text = sub(c.back_text);
           });
+          cards = cards.filter(c => c.front_text.trim() && c.back_text.trim());
         }
         for (let i = 0; i < cards.length; i += 200) {
           const { error } = await db.from('flashcards').insert(cards.slice(i, i + 200).map(c => ({ ...lec, ...c, created_by: state.user.id })));
-          if (error) return showToast(error.message, true);
+          if (error) return showToast(error.message + ' (إعادة الرفع آمنة، المكرر هيتخطى)', true);
         }
         await syncOfflineBank(true);
         showToast(`تم استيراد ${cards.length} كارت من Anki`);

@@ -1980,14 +1980,24 @@
         if (mediaNames.length) {
           showToast('جاري رفع الميديا...');
           let mediaMap = {};
-          try { mediaMap = JSON.parse(await zip.file('media').async('string')); } catch {}
+          try { mediaMap = JSON.parse(await zip.file('media').async('string')); } catch {
+            await loadScriptOnce('https://cdn.jsdelivr.net/npm/fzstd@0.1.1/umd/index.js');
+            const rawMedia = fzstd.decompress(new Uint8Array(await zip.file('media').async('arraybuffer')));
+            const names = [...new TextDecoder().decode(rawMedia).matchAll(/[\w\-. ]+\.(?:jpg|jpeg|png|gif|webp|mp3|ogg|wav|m4a)/gi)].map(m => m[0].replace(/^\d(?=[A-Za-z])/, ''));
+            mediaMap = Object.fromEntries(names.map((n, i) => [String(i), n]));
+          }
           const nameToKey = Object.fromEntries(Object.entries(mediaMap).map(([k, v]) => [v, k]));
           const urlByName = {};
           for (const name of mediaNames) {
             const key = nameToKey[name];
             const mediaEntry = key !== undefined ? zip.file(key) : zip.file(name);
             if (!mediaEntry) continue;
-            const buf = await mediaEntry.async('arraybuffer');
+            let buf = await mediaEntry.async('arraybuffer');
+            const magic = new Uint8Array(buf.slice(0, 4));
+            if (magic[0] === 0x28 && magic[1] === 0xb5 && magic[2] === 0x2f && magic[3] === 0xfd) {
+              await loadScriptOnce('https://cdn.jsdelivr.net/npm/fzstd@0.1.1/umd/index.js');
+              buf = fzstd.decompress(new Uint8Array(buf)).buffer;
+            }
             if (buf.byteLength > 5 * 1024 * 1024) continue;
             const ext = (name.split('.').pop() || 'png').toLowerCase();
             const mime = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4' }[ext];

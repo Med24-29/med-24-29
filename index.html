@@ -1677,7 +1677,7 @@
         const c = queue[0];
         openModal(`
           <div class="space-between"><span class="badge">${masteredSet.size} / ${total}</span><button class="btn-sm btn-ghost" onclick="closeModal()">✕</button></div>
-          <div class="flashcard auto-dir ${flipped ? 'flipped' : ''}" onclick="window.__fcFlip()"><span class="flashcard-side-label">${flipped ? 'الإجابة' : 'السؤال'}</span><div>${esc(flipped ? c.back_text : c.front_text)}</div></div>
+          <div class="flashcard auto-dir ${flipped ? 'flipped' : ''}" onclick="window.__fcFlip()"><span class="flashcard-side-label">${flipped ? 'الإجابة' : 'السؤال'}</span><div>${renderCardText(flipped ? c.back_text : c.front_text)}</div></div>
           ${flipped ? `<div class="row" style="gap:10px;"><button class="btn-warn" style="flex:1;" onclick="window.__fcAgain()">↻ تاني</button><button class="btn-success" style="flex:1;" onclick="window.__fcKnow()">✔️ فاكره</button></div>` : `<div style="text-align:center;"><button class="btn-primary" onclick="window.__fcFlip()">إظهار</button></div>`}
         `);
         window.__fcFlip = () => { flipped = !flipped; renderCard(); };
@@ -1794,7 +1794,7 @@
 
     async function renderLeaderCardForm() {
       const { data: allLecs } = await db.from('lectures').select('id, title, subject_id').eq('is_deleted', false).order('created_at', { ascending: false });
-      document.getElementById('leaderBody').innerHTML = `<label>المحاضرة</label><select id="cardLec">${(allLecs || []).map(l => `<option value="${esc(l.id)}" data-subject="${esc(l.subject_id || '')}">${esc(l.title)}</option>`).join('')}</select><label>وجه الكارت (السؤال)</label><textarea id="cardFront" rows="2"></textarea><label>ظهر الكارت (الإجابة)</label><textarea id="cardBack" rows="2"></textarea><button class="btn-primary" onclick="addFlashcard()">إضافة كارت</button><hr style="border-color:var(--border); margin:14px 0;" /><textarea id="cardJsonInput" rows="4" placeholder='[{"front_text":"...","back_text":"..."}]'></textarea><button class="btn-success" onclick="importFlashcardsJson()">📥 استيراد JSON</button><hr style="border-color:var(--border); margin:14px 0;" /><label>استيراد من Anki (.apkg)</label><input id="cardApkgInput" type="file" accept=".apkg" /><button class="btn-success" onclick="importFlashcardsApkg()">📥 استيراد APKG</button><div class="muted" style="margin-top:6px;">الكروت هتتضاف للمحاضرة المختارة فوق. الصور والصوت مش بيتنقلوا، النص بس.</div>`;
+      document.getElementById('leaderBody').innerHTML = `<label>المحاضرة</label><select id="cardLec">${(allLecs || []).map(l => `<option value="${esc(l.id)}" data-subject="${esc(l.subject_id || '')}">${esc(l.title)}</option>`).join('')}</select><label>وجه الكارت (السؤال)</label><textarea id="cardFront" rows="2"></textarea><label>ظهر الكارت (الإجابة)</label><textarea id="cardBack" rows="2"></textarea><button class="btn-primary" onclick="addFlashcard()">إضافة كارت</button><hr style="border-color:var(--border); margin:14px 0;" /><textarea id="cardJsonInput" rows="4" placeholder='[{"front_text":"...","back_text":"..."}]'></textarea><button class="btn-success" onclick="importFlashcardsJson()">📥 استيراد JSON</button><hr style="border-color:var(--border); margin:14px 0;" /><label>استيراد من Anki (.apkg)</label><input id="cardApkgInput" type="file" accept=".apkg" /><button class="btn-success" onclick="importFlashcardsApkg()">📥 استيراد APKG</button><div class="muted" style="margin-top:6px;">الكروت وصورها هيتضافوا للمحاضرة المختارة فوق. الصوت بس اللي مش بيتنقل.</div>`;
     }
     function selectedCardLecture() {
       const sel = document.getElementById('cardLec');
@@ -1821,6 +1821,9 @@
       showToast(`تم استيراد ${valid.length} كارت`); document.getElementById('cardJsonInput').value = '';
     }
 
+    function renderCardText(text) {
+      return esc(text || '').replace(/\[\[img:(https:\/\/[^\]]+)\]\]/g, '<img src="$1" loading="lazy" style="max-width:100%; border-radius:10px; margin:8px 0;" />').replace(/\n/g, '<br />');
+    }
     function loadScriptOnce(src) {
       return new Promise((resolve, reject) => {
         if (document.querySelector(`script[src="${src}"]`)) return resolve();
@@ -1831,7 +1834,7 @@
     }
     function cleanAnkiField(html) {
       const tmp = document.createElement('div');
-      tmp.innerHTML = String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<img[^>]*>/gi, '').replace(/\[sound:[^\]]*\]/g, '');
+      tmp.innerHTML = String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<img[^>]*src=["']([^"']+)["'][^>]*>/gi, ' [[imgfile:$1]] ').replace(/\[sound:[^\]]*\]/g, '');
       return tmp.textContent.replace(/\{\{c\d+::([^}:]+)(?:::[^}]*)?\}\}/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
     }
     async function importFlashcardsApkg() {
@@ -1867,8 +1870,31 @@
           const front = cleanAnkiField(cloze.replace(/\{\{c\d+::[^}:]+(?:::[^}]*)?\}\}/g, '[...]'));
           return { front_text: front, back_text: fields[0] };
         }).filter(Boolean);
-        if (!cards.length) return showToast('لا توجد كروت نصية في الملف', true);
-        if (!confirm(`هيتم استيراد ${cards.length} كارت للمحاضرة المختارة. أكمل؟`)) return;
+        if (!cards.length) return showToast('لا توجد كروت في الملف', true);
+        const imgNames = [...new Set(cards.flatMap(c => [...(c.front_text + c.back_text).matchAll(/\[\[imgfile:([^\]]+)\]\]/g)].map(m => m[1])))];
+        if (!confirm(`هيتم استيراد ${cards.length} كارت${imgNames.length ? ` و${imgNames.length} صورة` : ''} للمحاضرة المختارة. أكمل؟`)) return;
+        if (imgNames.length) {
+          showToast('جاري رفع الصور...');
+          let mediaMap = {};
+          try { mediaMap = JSON.parse(await zip.file('media').async('string')); } catch {}
+          const nameToKey = Object.fromEntries(Object.entries(mediaMap).map(([k, v]) => [v, k]));
+          const urlByName = {};
+          for (const name of imgNames) {
+            const key = nameToKey[name];
+            const mediaEntry = key !== undefined ? zip.file(key) : zip.file(name);
+            if (!mediaEntry) continue;
+            const ext = (name.split('.').pop() || 'png').toLowerCase().replace('jpg', 'jpeg');
+            const blob = new Blob([await mediaEntry.async('arraybuffer')], { type: 'image/' + ext });
+            const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext === 'jpeg' ? 'jpg' : ext}`;
+            const { error: upErr } = await db.storage.from('flashcard-images').upload(path, blob);
+            if (upErr) return showToast('تعذر رفع صورة: ' + upErr.message, true);
+            urlByName[name] = db.storage.from('flashcard-images').getPublicUrl(path).data.publicUrl;
+          }
+          cards.forEach(c => {
+            const sub = t => t.replace(/\[\[imgfile:([^\]]+)\]\]/g, (m, n) => urlByName[n] ? `[[img:${urlByName[n]}]]` : '');
+            c.front_text = sub(c.front_text); c.back_text = sub(c.back_text);
+          });
+        }
         for (let i = 0; i < cards.length; i += 200) {
           const { error } = await db.from('flashcards').insert(cards.slice(i, i + 200).map(c => ({ ...lec, ...c, created_by: state.user.id })));
           if (error) return showToast(error.message, true);

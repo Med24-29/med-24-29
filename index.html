@@ -321,7 +321,13 @@
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js').then(reg => reg.update()).catch(() => {});
+      });
+      let swReloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (swReloaded || sessionStorage.getItem('med_sw_reloaded')) return;
+        swReloaded = true; sessionStorage.setItem('med_sw_reloaded', '1');
+        location.reload();
       });
     }
 

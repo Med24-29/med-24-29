@@ -1983,7 +1983,7 @@
           try { mediaMap = JSON.parse(await zip.file('media').async('string')); } catch {
             await loadScriptOnce('https://cdn.jsdelivr.net/npm/fzstd@0.1.1/umd/index.js');
             const rawMedia = fzstd.decompress(new Uint8Array(await zip.file('media').async('arraybuffer')));
-            const names = [...new TextDecoder().decode(rawMedia).matchAll(/[\w\-. ]+\.(?:jpg|jpeg|png|gif|webp|mp3|ogg|wav|m4a)/gi)].map(m => m[0].replace(/^\d(?=[A-Za-z])/, ''));
+            const names = [...new TextDecoder().decode(rawMedia).matchAll(/[\w\-. ]+\.(?:jpg|jpeg|png|gif|webp|mp3|ogg|wav|m4a|js)/gi)].map(m => m[0].replace(/^\d(?=[A-Za-z])/, ''));
             mediaMap = Object.fromEntries(names.map((n, i) => [String(i), n]));
           }
           const nameToKey = Object.fromEntries(Object.entries(mediaMap).map(([k, v]) => [v, k]));

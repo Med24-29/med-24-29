@@ -1,4 +1,4 @@
-const CACHE_NAME = 'med-24-29-offline-v101';
+const CACHE_NAME = 'med-24-29-offline-v102';
 const PDF_CACHE = 'med-24-29-pdfs-v1';
 const CORE_ASSETS = [
   './',
@@ -53,7 +53,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = (await cache.match(req)) || (await cache.match('./index.html'));
-        const network = fetch(req)
+        const network = fetch(req.url, { cache: 'no-store' })
           .then((res) => { if (res && res.status === 200) cache.put(req, res.clone()); return res; })
           .catch(() => null);
         if (cached) { event.waitUntil(network); return cached; }

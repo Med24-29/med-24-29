@@ -665,7 +665,7 @@
     async function initAuth() {
       try {
         const { data: { session } } = await db.auth.getSession();
-        if (session?.user) { state.user = session.user; await loadProfile(); }
+        if (session?.user) { state.user = session.user; restoreCachedIdentity(); loadProfile(); }
         else restoreCachedIdentity();
       } catch { restoreCachedIdentity(); }
       updateAuthUI();
@@ -777,10 +777,17 @@
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     }
 
+    let dataVersionPromise = null;
+    function getDataVersion() {
+      if (!dataVersionPromise) {
+        dataVersionPromise = db.from('app_meta').select('version_num').eq('key', 'data_version').single()
+          .then(({ data }) => data?.version_num || 1).catch(() => 1);
+      }
+      return dataVersionPromise;
+    }
     async function loadSubjects(force = false) {
       try {
-        const { data: meta } = await db.from('app_meta').select('version_num').eq('key', 'data_version').single();
-        const remoteVer = meta?.version_num || 1;
+        const remoteVer = await getDataVersion();
         const cachedVer = Number(localStorage.getItem('med_data_ver') || 0);
         const cached = readJson('med_subjects_cache', null);
         if (!force && cached && remoteVer === cachedVer) { state.subjects = cached; return; }
@@ -799,8 +806,7 @@
       try {
         const cached = await idbGet('med_lectures_cache', readJson('med_lectures_cache', []));
         if (navigator.onLine) {
-          const { data: meta } = await db.from('app_meta').select('version_num').eq('key', 'data_version').single();
-          const remoteVer = meta?.version_num || 1;
+          const remoteVer = await getDataVersion();
           const cachedVer = Number(localStorage.getItem('med_lectures_ver') || 0);
           if (!force && cached?.length && remoteVer === cachedVer) {
             state.allLectures = cached;
@@ -823,19 +829,26 @@
       } catch {}
     }
     async function loadExams() {
+      const cached = readJson('med_exams_v1', null);
+      if (cached) state.exams = cached;
+      if (!navigator.onLine) return;
       try {
+        const remoteVer = await getDataVersion();
+        if (cached && remoteVer === Number(localStorage.getItem('med_exams_ver') || 0)) return;
         const { data, error } = await db.from('exams').select('*').order('date', { ascending: true });
-        if (!error && data) { state.exams = data; localStorage.setItem('med_exams_v1', JSON.stringify(data)); return; }
+        if (!error && data) {
+          state.exams = data;
+          localStorage.setItem('med_exams_v1', JSON.stringify(data));
+          localStorage.setItem('med_exams_ver', String(remoteVer));
+        }
       } catch {}
-      state.exams = readJson('med_exams_v1', []);
     }
     async function syncOfflineBank(force = false) {
       if (!navigator.onLine) return;
       try {
         let bankVer;
         if (!force && memMcqsCache.length) {
-          const { data: meta } = await db.from('app_meta').select('version_num').eq('key', 'data_version').single();
-          bankVer = meta?.version_num || 1;
+          bankVer = await getDataVersion();
           if (bankVer === Number(localStorage.getItem('med_bank_ver') || 0)) return;
         }
         const [mcqsRes, cardsRes] = await Promise.all([

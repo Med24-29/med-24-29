@@ -1,4 +1,5 @@
-const CACHE_NAME = 'med-24-29-offline-v99';
+const CACHE_NAME = 'med-24-29-offline-v100';
+const PDF_CACHE = 'med-24-29-pdfs-v1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -16,7 +17,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== PDF_CACHE).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -27,6 +28,23 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = req.url;
+
+  // ملفات PDF من Supabase Storage: Cache-first عشان التحميل المتكرر ما يستهلكش نقل بيانات
+  if (url.includes('supabase.co/storage/')) {
+    event.respondWith(
+      caches.open(PDF_CACHE).then(async (cache) => {
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        const res = await fetch(req);
+        if (res && res.status === 200) {
+          try { await cache.put(req, res.clone()); } catch {}
+        }
+        return res;
+      })
+    );
+    return;
+  }
+
   // تجاهل طلبات API بتاعة Supabase
   if (url.includes('supabase.co')) return;
 

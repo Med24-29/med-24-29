@@ -1,4 +1,4 @@
-const CACHE_NAME = 'med-24-29-offline-v100';
+const CACHE_NAME = 'med-24-29-offline-v101';
 const PDF_CACHE = 'med-24-29-pdfs-v1';
 const CORE_ASSETS = [
   './',
@@ -48,16 +48,17 @@ self.addEventListener('fetch', (event) => {
   // تجاهل طلبات API بتاعة Supabase
   if (url.includes('supabase.co')) return;
 
-  // Network-first للـ HTML عشان التحديثات توصل علطول، مع Fallback للكاش أوفلاين
+  // Stale-while-revalidate للـ HTML: فتح فوري من الكاش والتحديث في الخلفية للفتحة الجاية
   if (req.mode === 'navigate' || url.endsWith('.html')) {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          return res;
-        })
-        .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = (await cache.match(req)) || (await cache.match('./index.html'));
+        const network = fetch(req)
+          .then((res) => { if (res && res.status === 200) cache.put(req, res.clone()); return res; })
+          .catch(() => null);
+        if (cached) { event.waitUntil(network); return cached; }
+        return (await network) || Response.error();
+      })
     );
     return;
   }

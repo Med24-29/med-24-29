@@ -1665,24 +1665,85 @@
       `;
     }
 
-    // ================= Flashcards =================
+    // ================= Flashcards (Anki-style full screen) =================
     function startFlashcards(cards) {
-      const queue = [...cards], total = cards.length, masteredSet = new Set(); let flipped = false;
+      document.getElementById('fcOverlay')?.remove();
+      const srs = readJson('med_fc_srs', {});
+      const now = Date.now();
+      const queue = [...cards].sort((a, b) => (srs[a.id]?.due || 0) - (srs[b.id]?.due || 0));
+      const total = cards.length;
+      let done = 0, flipped = false;
+      const overlay = document.createElement('div');
+      overlay.id = 'fcOverlay';
+      overlay.style.cssText = 'position:fixed; inset:0; z-index:200; background:var(--bg); display:flex; flex-direction:column; padding:14px; overflow-y:auto;';
+      document.body.appendChild(overlay);
+      document.body.style.overflow = 'hidden';
+      const close = () => { overlay.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', onKey); };
+      const saveSrs = () => { try { localStorage.setItem('med_fc_srs', JSON.stringify(srs)); } catch {} };
+      const grade = (g) => {
+        const item = queue.shift(); if (!item) return;
+        const prev = srs[item.id] || { interval: 0, ease: 2.5, reps: 0 };
+        let interval;
+        if (g === 'again') { interval = 0; prev.ease = Math.max(1.3, prev.ease - 0.2); queue.splice(Math.min(queue.length, 3), 0, item); }
+        else if (g === 'hard') { interval = Math.max(1, Math.round((prev.interval || 1) * 1.2)); prev.ease = Math.max(1.3, prev.ease - 0.15); done++; }
+        else if (g === 'good') { interval = prev.interval ? Math.round(prev.interval * prev.ease) : 3; done++; }
+        else { interval = prev.interval ? Math.round(prev.interval * prev.ease * 1.3) : 7; prev.ease += 0.15; done++; }
+        srs[item.id] = { interval, ease: prev.ease, reps: (prev.reps || 0) + 1, due: now + (g === 'again' ? 10 * 60 * 1000 : interval * 86400000) };
+        saveSrs(); flipped = false; renderCard();
+      };
+      const skip = () => { queue.shift(); flipped = false; renderCard(); };
+      const onKey = (e) => {
+        if (e.key === 'Escape') close();
+        else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!flipped) { flipped = true; renderCard(); } }
+        else if (flipped && ['1', '2', '3', '4'].includes(e.key)) grade(['again', 'hard', 'good', 'easy'][Number(e.key) - 1]);
+      };
+      document.addEventListener('keydown', onKey);
+      window.__fcFlip = () => { flipped = true; renderCard(); };
+      window.__fcGrade = grade;
+      window.__fcSkip = skip;
+      window.__fcClose = close;
       const renderCard = () => {
         if (!queue.length) {
           recordStudyAction(Math.max(1, Math.min(total, 5)));
-          openModal(`<div style="text-align:center; padding:18px 8px;"><h3>🎉 ${total} / ${total}</h3><div class="row" style="justify-content:center; margin-top:14px;"><button onclick="startFlashcards(activeLectureCache.cards)">↻ إعادة</button><button class="btn-primary" onclick="closeModal()">تم</button></div></div>`);
+          overlay.innerHTML = `<div style="margin:auto; text-align:center; padding:24px;">
+            <div style="font-size:2.6rem;">🎉</div>
+            <h2>خلصت الجلسة</h2>
+            <p class="muted">${done} / ${total} كارت</p>
+            <div class="row" style="justify-content:center; margin-top:16px;">
+              <button onclick="window.__fcClose(); startFlashcards(activeLectureCache.cards)">↻ إعادة</button>
+              <button class="btn-primary" onclick="window.__fcClose()">تم</button>
+            </div></div>`;
           return;
         }
         const c = queue[0];
-        openModal(`
-          <div class="space-between"><span class="badge">${masteredSet.size} / ${total}</span><button class="btn-sm btn-ghost" onclick="closeModal()">✕</button></div>
-          <div class="flashcard auto-dir ${flipped ? 'flipped' : ''}" onclick="window.__fcFlip()"><span class="flashcard-side-label">${flipped ? 'الإجابة' : 'السؤال'}</span><div>${renderCardText(flipped ? c.back_text : c.front_text)}</div></div>
-          ${flipped ? `<div class="row" style="gap:10px;"><button class="btn-warn" style="flex:1;" onclick="window.__fcAgain()">↻ تاني</button><button class="btn-success" style="flex:1;" onclick="window.__fcKnow()">✔️ فاكره</button></div>` : `<div style="text-align:center;"><button class="btn-primary" onclick="window.__fcFlip()">إظهار</button></div>`}
-        `);
-        window.__fcFlip = () => { flipped = !flipped; renderCard(); };
-        window.__fcKnow = () => { const item = queue.shift(); masteredSet.add(item.id || item.front_text); flipped = false; renderCard(); };
-        window.__fcAgain = () => { const item = queue.shift(); queue.splice(Math.min(queue.length, 2), 0, item); flipped = false; renderCard(); };
+        const prev = srs[c.id];
+        const labels = {
+          again: '&lt;10د',
+          hard: `${Math.max(1, Math.round(((prev?.interval) || 1) * 1.2))}ي`,
+          good: `${prev?.interval ? Math.round(prev.interval * (prev.ease || 2.5)) : 3}ي`,
+          easy: `${prev?.interval ? Math.round(prev.interval * (prev.ease || 2.5) * 1.3) : 7}ي`
+        };
+        overlay.innerHTML = `
+          <div class="space-between" style="max-width:820px; width:100%; margin:0 auto;">
+            <span class="badge">${done} / ${total}</span>
+            <span class="muted">متبقي ${queue.length}</span>
+            <button class="btn-sm btn-ghost" onclick="window.__fcClose()" aria-label="إغلاق">✕</button>
+          </div>
+          <div style="flex:1; display:flex; width:100%; max-width:820px; margin:12px auto; position:relative;">
+            <div class="flashcard auto-dir ${flipped ? 'flipped' : ''}" style="flex:1; margin:0; position:relative;" onclick="if(!${flipped}) window.__fcFlip()">
+              <button class="btn-sm btn-ghost" style="position:absolute; top:10px; inset-inline-end:10px; z-index:2;" onclick="event.stopPropagation(); window.__fcSkip()">Skip ⏭</button>
+              <span class="flashcard-side-label">${flipped ? 'الإجابة' : 'السؤال'}</span>
+              <div style="max-width:100%;">${renderCardText(flipped ? c.back_text : c.front_text)}</div>
+            </div>
+          </div>
+          <div style="max-width:820px; width:100%; margin:0 auto; padding-bottom:8px;">
+            ${flipped ? `<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px;">
+              <button class="btn-danger" style="flex-direction:column; padding:10px 4px;" onclick="window.__fcGrade('again')">مرة أخرى<span style="font-size:0.72rem; opacity:0.8;">${labels.again}</span></button>
+              <button class="btn-warn" style="flex-direction:column; padding:10px 4px;" onclick="window.__fcGrade('hard')">صعب<span style="font-size:0.72rem; opacity:0.8;">${labels.hard}</span></button>
+              <button class="btn-success" style="flex-direction:column; padding:10px 4px;" onclick="window.__fcGrade('good')">جيد<span style="font-size:0.72rem; opacity:0.8;">${labels.good}</span></button>
+              <button class="btn-primary" style="flex-direction:column; padding:10px 4px;" onclick="window.__fcGrade('easy')">سهل<span style="font-size:0.72rem; opacity:0.8;">${labels.easy}</span></button>
+            </div>` : `<button class="btn-primary" style="width:100%; padding:14px; font-size:1rem;" onclick="window.__fcFlip()">إظهار الإجابة</button>`}
+          </div>`;
       };
       renderCard();
     }

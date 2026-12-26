@@ -481,6 +481,9 @@
       const key = completedQuizzesKey();
       if (key) localStorage.setItem(key, JSON.stringify([...state.completedQuizSet]));
     }
+    function itemCountsForProgress(item) {
+      return state.completedSet.has(item.id) || state.completedQuizSet.has(item.id);
+    }
 
     applyTheme(state.theme);
     window.addEventListener('online', () => {
@@ -1116,8 +1119,8 @@
     // ================= Home View =================
     function renderHomeView(app) {
       const filtered = state.subjects.filter(s => state.showArchive ? !s.is_active : s.is_active);
-      const totalActiveItems = state.allLectures.filter(l => l.content_type !== 'exam_bank').length;
-      const doneActiveItems = state.allLectures.filter(l => l.content_type !== 'exam_bank' && state.completedSet.has(l.id)).length;
+      const totalActiveItems = state.allLectures.length;
+      const doneActiveItems = state.allLectures.filter(itemCountsForProgress).length;
       const overallPct = totalActiveItems > 0 ? Math.round((doneActiveItems / totalActiveItems) * 100) : 0;
       const { streak, todayCount } = getNormalizedStreak();
       const wrongList = state.user ? getWrongAnswers() : [];
@@ -1190,8 +1193,9 @@
           <div class="grid">
             ${filtered.map(s => {
               const subLecs = state.allLectures.filter(l => l.subject_id === s.id && l.content_type !== 'exam_bank');
-              const subDone = subLecs.filter(l => state.completedSet.has(l.id)).length;
-              const pct = subLecs.length > 0 ? Math.round((subDone / subLecs.length) * 100) : 0;
+              const subProgressItems = state.allLectures.filter(l => l.subject_id === s.id);
+              const subDone = subProgressItems.filter(itemCountsForProgress).length;
+              const pct = subProgressItems.length > 0 ? Math.round((subDone / subProgressItems.length) * 100) : 0;
               const hasNew = state.allLectures.some(l => l.subject_id === s.id && isNewItem(l.created_at, l.id));
               return `
                 <article class="card clickable subject-card" onclick="openSubjectById('${esc(s.id)}')">
@@ -1207,10 +1211,10 @@
                     <div class="muted" style="font-size:0.8rem;">${subLecs.length > 0 ? `${subLecs.length} عنصر` : (s.is_active ? 'نشطة' : 'مؤرشفة')}</div>
                   </div>
                   <div>
-                    ${subLecs.length > 0 ? `
+                    ${subProgressItems.length > 0 ? `
                       <div class="progress-wrap">
                         <div class="progress-track"><div class="progress-fill ${pct === 100 ? 'complete' : ''}" style="width:${pct}%"></div></div>
-                        <div class="progress-meta"><span>${subDone} / ${subLecs.length}</span><span class="ltr-num" style="font-weight:700; color:${pct === 100 ? 'var(--success)' : 'var(--text-soft)'};">${pct}%</span></div>
+                        <div class="progress-meta" style="justify-content:flex-end;"><span class="ltr-num" style="font-weight:700; color:${pct === 100 ? 'var(--success)' : 'var(--text-soft)'};">${pct}%</span></div>
                       </div>
                     ` : ''}
                     ${isLeader() ? `
@@ -1279,9 +1283,9 @@
       const list = state.currentType === 'exam_bank'
         ? state.lectures.filter(l => l.content_type === 'exam_bank' || hasQuiz(l.id))
         : state.lectures.filter(l => l.content_type === state.currentType);
-      const subStudyLecs = state.lectures.filter(l => l.content_type !== 'exam_bank');
-      const subDone = subStudyLecs.filter(l => state.completedSet.has(l.id)).length;
-      const pct = subStudyLecs.length > 0 ? Math.round((subDone / subStudyLecs.length) * 100) : 0;
+      const subProgressItems = state.lectures;
+      const subDone = subProgressItems.filter(itemCountsForProgress).length;
+      const pct = subProgressItems.length > 0 ? Math.round((subDone / subProgressItems.length) * 100) : 0;
 
       app.innerHTML = `
         <div class="space-between">
@@ -1294,9 +1298,9 @@
         <div class="card" style="margin-top:12px;">
           <div class="space-between">
             <h1 class="auto-dir" style="margin:0; font-size:1.45rem;">${esc(s.name)}</h1>
-            <span class="badge ${pct === 100 && subStudyLecs.length > 0 ? 'badge-success' : ''}">${subDone} / ${subStudyLecs.length}</span>
+            <span class="badge ltr-num ${pct === 100 && subProgressItems.length > 0 ? 'badge-success' : ''}">${pct}%</span>
           </div>
-          ${subStudyLecs.length > 0 ? `<div class="progress-wrap"><div class="progress-track"><div class="progress-fill ${pct === 100 ? 'complete' : ''}" style="width:${pct}%"></div></div></div>` : ''}
+          ${subProgressItems.length > 0 ? `<div class="progress-wrap"><div class="progress-track"><div class="progress-fill ${pct === 100 ? 'complete' : ''}" style="width:${pct}%"></div></div></div>` : ''}
         </div>
         <div class="tabs" role="tablist">
           ${CONTENT_TYPES.map(t => {

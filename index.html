@@ -1043,7 +1043,7 @@
 
     // ================= Exams Countdown =================
     function openExamsModal() {
-      if (!isLeader()) return showToast('تعديل المواعيد لليدرز فقط', true);
+      if (!isLeader()) return showToast('تعديل المواعيد للأدمن فقط', true);
       const sorted = [...state.exams].sort((a, b) => a.date.localeCompare(b.date));
       openModal(`
         <div class="space-between" style="margin-bottom:10px;">
@@ -1071,7 +1071,7 @@
       `);
     }
     async function addExamCountdown() {
-      if (!isLeader()) return showToast('تعديل المواعيد لليدرز فقط', true);
+      if (!isLeader()) return showToast('تعديل المواعيد للأدمن فقط', true);
       const title = document.getElementById('examTitleInp').value.trim();
       const date = document.getElementById('examDateInp').value;
       if (!title || !date) return showToast('اكتب الاسم واختر التاريخ', true);
@@ -1083,7 +1083,7 @@
       if (!state.currentSubject && !state.currentLecture && !state.activeQuiz && !state.showAdmin) render();
     }
     async function deleteExamCountdown(id) {
-      if (!isLeader()) return showToast('تعديل المواعيد لليدرز فقط', true);
+      if (!isLeader()) return showToast('تعديل المواعيد للأدمن فقط', true);
       const { error } = await db.from('exams').delete().eq('id', id);
       if (error) return showToast(error.message, true);
       await loadExams();
@@ -2178,7 +2178,7 @@
         body.innerHTML = cards.filter(c => !q || `${c.front_text} ${c.back_text}`.toLowerCase().includes(q)).map(c => `<div class="admin-item space-between"><div><strong>${esc(c.front_text)}</strong></div><button class="btn-sm ${c.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('flashcards').update({is_deleted:${!c.is_deleted}}).eq('id','${esc(c.id)}').then(renderAdminTabContent)">${c.is_deleted ? 'استعادة' : 'حذف'}</button></div>`).join('');
       } else if (state.adminTab === 'profiles') {
         const { data: users = [] } = await db.from('profiles').select('*').order('full_name', { ascending: true });
-        body.innerHTML = users.filter(u => !q || (u.full_name || '').toLowerCase().includes(q)).map(u => `<div class="admin-item space-between"><div><strong>${esc(u.full_name || 'بدون اسم')}</strong> <span class="badge">${u.is_super_admin ? 'سوبر' : (u.role === 'leader' ? 'ليدر' : 'طالب')}</span></div>${!u.is_super_admin ? `<button class="btn-sm ${u.role === 'leader' ? 'btn-danger' : 'btn-primary'}" onclick="toggleLeaderRole('${esc(u.id)}', '${u.role === 'leader' ? 'student' : 'leader'}')">${u.role === 'leader' ? 'إزالة' : 'تعيين ليدر'}</button>` : ''}</div>`).join('');
+        body.innerHTML = users.filter(u => !q || (u.full_name || '').toLowerCase().includes(q)).map(u => `<div class="admin-item space-between"><div><strong>${esc(u.full_name || 'بدون اسم')}</strong> <span class="badge">${u.is_super_admin ? 'مالك' : (u.role === 'leader' ? 'أدمن' : 'طالب')}</span></div>${!u.is_super_admin ? `<button class="btn-sm ${u.role === 'leader' ? 'btn-danger' : 'btn-primary'}" onclick="toggleLeaderRole('${esc(u.id)}', '${u.role === 'leader' ? 'student' : 'leader'}')">${u.role === 'leader' ? 'إزالة' : 'تعيين أدمن'}</button>` : ''}</div>`).join('');
       } else if (state.adminTab === 'comments') {
         const { data: comments = [] } = await db.from('comments').select('*').order('created_at', { ascending: false }).limit(150);
         body.innerHTML = comments.filter(c => !q || (c.content || '').toLowerCase().includes(q)).map(c => `<div class="admin-item space-between"><div class="auto-dir">${esc(c.content)}</div><button class="btn-sm btn-danger" onclick="db.from('comments').delete().eq('id','${esc(c.id)}').then(renderAdminTabContent)">حذف</button></div>`).join('');

@@ -403,11 +403,17 @@
       if (!q.length) return;
       const remaining = [];
       for (const item of q) {
+        if (item.user_id && item.user_id !== state.user.id) { remaining.push(item); continue; }
         try {
           if (item.type === 'progress_add') {
-            await db.from('student_progress').upsert({ user_id: state.user.id, lecture_id: item.lecture_id, is_completed: true });
+            const { error } = await db.from('student_progress').upsert({ user_id: state.user.id, lecture_id: item.lecture_id, is_completed: true }, { onConflict: 'user_id,lecture_id' });
+            if (error) throw error;
           } else if (item.type === 'progress_del') {
-            await db.from('student_progress').delete().eq('user_id', state.user.id).eq('lecture_id', item.lecture_id);
+            const { error } = await db.from('student_progress').upsert({ user_id: state.user.id, lecture_id: item.lecture_id, is_completed: false }, { onConflict: 'user_id,lecture_id' });
+            if (error) throw error;
+          } else if (item.type === 'quiz_progress_add') {
+            const { error } = await db.from('student_progress').upsert({ user_id: state.user.id, lecture_id: item.lecture_id, quiz_completed: true }, { onConflict: 'user_id,lecture_id' });
+            if (error) throw error;
           } else if (item.type === 'wrong_upsert') {
             await db.from('wrong_answers').upsert({ ...item.payload, user_id: state.user.id }, { onConflict: 'user_id,q_key' });
           } else if (item.type === 'wrong_del') {
@@ -452,6 +458,7 @@
       adminMcqFilter: '',
       adminSearch: '',
       completedSet: new Set(readJson('med_completed_lectures', [])),
+      completedQuizSet: new Set(),
       theme: localStorage.getItem('med_theme') || 'dark',
       lastActivity: readJson('med_last_activity', null),
       exams: readJson('med_exams_v1', []),
@@ -465,6 +472,15 @@
 
     const isLeader = () => state.profile?.role === 'leader' || state.profile?.is_super_admin === true;
     const isSuperAdmin = () => state.profile?.is_super_admin === true;
+    function completedQuizzesKey() { return state.user?.id ? `med_completed_quizzes_${state.user.id}` : null; }
+    function loadLocalCompletedQuizzes() {
+      const key = completedQuizzesKey();
+      state.completedQuizSet = new Set(key ? readJson(key, []) : []);
+    }
+    function persistCompletedQuizzes() {
+      const key = completedQuizzesKey();
+      if (key) localStorage.setItem(key, JSON.stringify([...state.completedQuizSet]));
+    }
 
     applyTheme(state.theme);
     window.addEventListener('online', () => {
@@ -704,6 +720,7 @@
       if (cachedProfile?.id && !state.user) {
         state.user = { id: cachedProfile.id, email: '' };
         state.profile = cachedProfile;
+        loadLocalCompletedQuizzes();
       }
     }
     async function initAuth() {
@@ -727,6 +744,7 @@
     window.addEventListener('online', () => { db.auth.getSession().catch(() => {}); });
     async function loadProfile() {
       if (!state.user) return;
+      loadLocalCompletedQuizzes();
       const cachedProfile = readJson('med_profile_cache', null);
       if (cachedProfile && cachedProfile.id === state.user.id) {
         state.profile = cachedProfile;
@@ -740,10 +758,14 @@
           state.profile = data;
           localStorage.setItem('med_profile_cache', JSON.stringify(data));
         }
-        const { data: prog } = await db.from('student_progress').select('lecture_id').eq('user_id', state.user.id).eq('is_completed', true);
+        const { data: prog } = await db.from('student_progress').select('lecture_id,is_completed,quiz_completed').eq('user_id', state.user.id).or('is_completed.eq.true,quiz_completed.eq.true');
         if (prog) {
-          prog.forEach(p => state.completedSet.add(p.lecture_id));
+          prog.forEach(p => {
+            if (p.is_completed) state.completedSet.add(p.lecture_id);
+            if (p.quiz_completed) state.completedQuizSet.add(p.lecture_id);
+          });
           localStorage.setItem('med_completed_lectures', JSON.stringify([...state.completedSet]));
+          persistCompletedQuizzes();
         }
         if (isSuperAdmin()) loadUsersCount();
       } catch {}
@@ -820,7 +842,7 @@
       explicitLogout = true; stopQuizTimer(); await db.auth.signOut(); explicitLogout = false;
       localStorage.removeItem('med_profile_cache');
       localStorage.removeItem('med_active_quiz_resume');
-      state.user = null; state.profile = null; state.usersCount = 0; state.showAdmin = false; state.activeQuiz = null;
+      state.user = null; state.profile = null; state.usersCount = 0; state.showAdmin = false; state.activeQuiz = null; state.completedQuizSet = new Set();
       updateAuthUI(); render();
     }
 
@@ -1225,7 +1247,7 @@
           <div class="grid">
             ${state.examBank.map(q => {
               const subName = state.subjects.find(s => s.id === q.subject_id)?.name || '';
-              const done = state.completedSet.has(q.id);
+              const done = state.completedQuizSet.has(q.id);
               const qCount = getCachedMcqs(q.id).length;
               return `
                 <article class="card clickable lecture-card" onclick="${!state.user ? 'requireLoginForQuiz()' : `openExamBankItem('${esc(q.id)}')`}">
@@ -1287,7 +1309,7 @@
         ${list.length === 0 ? `<div class="card empty-state">فارغ</div>` : `
           <div class="grid">
             ${list.map(l => {
-              const done = state.completedSet.has(l.id);
+              const done = state.currentType === 'exam_bank' ? state.completedQuizSet.has(l.id) : state.completedSet.has(l.id);
               const isLockedQuiz = (state.currentType === 'exam_bank' || l.content_type === 'exam_bank') && !state.user;
               const qCount = getCachedMcqs(l.id).length;
               return `
@@ -1418,9 +1440,7 @@
         if (state.user) {
           if (navigator.onLine) {
             db.from('student_progress')
-              .delete()
-              .eq('user_id', state.user.id)
-              .eq('lecture_id', lecId)
+              .upsert({ user_id: state.user.id, lecture_id: lecId, is_completed: false }, { onConflict: 'user_id,lecture_id' })
               .then(({ error }) => {
                 if (error) enqueueSync({ type: 'progress_del', lecture_id: lecId });
               });
@@ -1433,7 +1453,7 @@
         if (state.user) {
           if (navigator.onLine) {
             db.from('student_progress')
-              .upsert({ user_id: state.user.id, lecture_id: lecId, is_completed: true })
+              .upsert({ user_id: state.user.id, lecture_id: lecId, is_completed: true }, { onConflict: 'user_id,lecture_id' })
               .then(({ error }) => {
                 if (error) enqueueSync({ type: 'progress_add', lecture_id: lecId });
               });
@@ -1444,6 +1464,22 @@
       }
       localStorage.setItem('med_completed_lectures', JSON.stringify([...state.completedSet]));
       if (!silentRender) render();
+    }
+    function markQuizComplete(lecId) {
+      if (!lecId || state.completedQuizSet.has(lecId)) return;
+      state.completedQuizSet.add(lecId);
+      persistCompletedQuizzes();
+      recordStudyAction(1);
+      if (!state.user) return;
+      if (navigator.onLine) {
+        db.from('student_progress')
+          .upsert({ user_id: state.user.id, lecture_id: lecId, quiz_completed: true }, { onConflict: 'user_id,lecture_id' })
+          .then(({ error }) => {
+            if (error) enqueueSync({ type: 'quiz_progress_add', lecture_id: lecId, user_id: state.user.id });
+          });
+      } else {
+        enqueueSync({ type: 'quiz_progress_add', lecture_id: lecId, user_id: state.user.id });
+      }
     }
     async function postComment(lecId) {
       if (!state.user) return openAuthModal();
@@ -1577,7 +1613,7 @@
         if (chosen !== q.correct_option_index) addWrongAnswer(q, quiz.title);
         else if (quiz.isWrongBank) removeWrongAnswerByKey(q.key || q.id);
       });
-      if (quiz.lectureId && !state.completedSet.has(quiz.lectureId)) toggleComplete(quiz.lectureId, true);
+      if (quiz.lectureId && !quiz.isWrongBank) markQuizComplete(quiz.lectureId);
       recordStudyAction(Math.max(1, Object.keys(quiz.answers).length));
       render(); window.scrollTo({ top: 0, behavior: 'smooth' });
     }

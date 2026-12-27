@@ -256,7 +256,7 @@
 
     .comment-item { background: var(--surface-inset); padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
     .comment-item.pinned { border-color: var(--primary); background: var(--primary-soft); }
-    .admin-item { background: var(--surface-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 10px; overflow-wrap: anywhere; }
+    .admin-item { background: var(--surface-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 10px; overflow-wrap: anywhere; content-visibility: auto; contain-intrinsic-size: auto 64px; }
     .empty-state { text-align: center; padding: 28px 20px; color: var(--muted); }
     .loading-card { text-align: center; padding: 36px 20px; color: var(--muted); }
 
@@ -2171,6 +2171,13 @@
     }
     async function renderAdminTabContent() {
       const body = document.getElementById('adminBody'); if (!body) return;
+      try { await renderAdminTabContentInner(body); }
+      catch (err) {
+        console.error('Admin tab render failed', err);
+        body.innerHTML = `<div class="card empty-state">حصل خطأ أثناء تحميل التبويب. <button class="btn-sm" onclick="renderAdminTabContent()">إعادة المحاولة</button> <button class="btn-sm" onclick="goHome()">رجوع</button></div>`;
+      }
+    }
+    async function renderAdminTabContentInner(body) {
       const q = state.adminSearch.trim().toLowerCase();
       if (state.adminTab === 'subjects') {
         const { data: items = [] } = await db.from('subjects').select('*').order('order_index', { ascending: true });
@@ -2218,7 +2225,7 @@
         window.__adminMcqsCache = mcqs;
         body.innerHTML = mcqs.filter(m => !q || m.question_text.toLowerCase().includes(q)).map(m => `<div class="admin-item space-between"><div class="auto-dir" style="flex:1;">${esc(m.question_text)}</div><div class="row"><button class="btn-sm" onclick="openEditMcqModal('${esc(m.id)}')">✏️</button><button class="btn-sm ${m.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('mcqs').update({is_deleted:${!m.is_deleted}}).eq('id','${esc(m.id)}').then(renderAdminTabContent)">${m.is_deleted ? 'استعادة' : 'حذف'}</button></div></div>`).join('');
       } else if (state.adminTab === 'flashcards') {
-        let cardsQuery = db.from('flashcards').select('id, front_text, is_deleted').order('created_at', { ascending: false }).limit(50);
+        let cardsQuery = db.from('flashcards').select('id, front_text, is_deleted').order('created_at', { ascending: false }).limit(30);
         if (q) {
           const safeQ = q.replace(/[%_,()]/g, ' ').trim();
           if (safeQ) cardsQuery = cardsQuery.or(`front_text.ilike.%${safeQ}%,back_text.ilike.%${safeQ}%`);
@@ -2228,7 +2235,7 @@
           body.innerHTML = `<div class="card empty-state">تعذر تحميل الكروت. <button class="btn-sm" onclick="renderAdminTabContent()">إعادة المحاولة</button></div>`;
           return;
         }
-        body.innerHTML = cards.map(c => `<div class="admin-item space-between"><div style="flex:1; min-width:0;"><strong>${esc(c.front_text)}</strong></div><button class="btn-sm ${c.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('flashcards').update({is_deleted:${!c.is_deleted}}).eq('id','${esc(c.id)}').then(renderAdminTabContent)">${c.is_deleted ? 'استعادة' : 'حذف'}</button></div>`).join('') || `<div class="card empty-state">لا توجد كروت</div>`;
+        body.innerHTML = cards.map(c => { const preview = String(c.front_text || '').replace(/\[\[(?:occlusion|image|audio):[^\]]*\]\]/g, '🖼️ كارت بصورة').replace(/https?:\/\/\S+/g, '').trim().slice(0, 140); return `<div class="admin-item space-between"><div style="flex:1; min-width:0;"><strong>${esc(preview || 'كارت بدون عنوان')}</strong></div><button class="btn-sm ${c.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('flashcards').update({is_deleted:${!c.is_deleted}}).eq('id','${esc(c.id)}').then(renderAdminTabContent)">${c.is_deleted ? 'استعادة' : 'حذف'}</button></div>`; }).join('') || `<div class="card empty-state">لا توجد كروت</div>`;
       } else if (state.adminTab === 'profiles') {
         const { data: users = [] } = await db.from('profiles').select('*').order('full_name', { ascending: true });
         body.innerHTML = users.filter(u => !q || (u.full_name || '').toLowerCase().includes(q)).map(u => `<div class="admin-item space-between"><div><strong>${esc(u.full_name || 'بدون اسم')}</strong> <span class="badge">${u.is_super_admin ? 'مالك' : (u.role === 'leader' ? 'أدمن' : 'طالب')}</span></div>${!u.is_super_admin ? `<button class="btn-sm ${u.role === 'leader' ? 'btn-danger' : 'btn-primary'}" onclick="toggleLeaderRole('${esc(u.id)}', '${u.role === 'leader' ? 'student' : 'leader'}')">${u.role === 'leader' ? 'إزالة' : 'تعيين أدمن'}</button>` : ''}</div>`).join('');

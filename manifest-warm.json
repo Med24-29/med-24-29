@@ -6,7 +6,7 @@
   "dir": "rtl",
   "id": "./",
   "scope": "./",
-  "start_url": "./index.html",
+  "start_url": "./index.html?theme=warm",
   "display": "standalone",
   "orientation": "any",
   "icons": [
@@ -17,5 +17,7 @@
     }
   ],
   "background_color": "#171412",
-  "theme_color": "#171412"
+  "theme_color": "#171412",
+  "color_scheme_dark": "#171412",
+  "color_scheme_light": "#171412"
 }

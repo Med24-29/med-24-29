@@ -10,7 +10,7 @@
     (() => {
       const colors = { dark: '#0b1120', light: '#f4f7fb', warm: '#171412' };
       let theme = 'dark';
-      try { theme = localStorage.getItem('med_theme') || 'dark'; } catch {}
+      try { theme = new URLSearchParams(location.search).get('theme') || localStorage.getItem('med_theme') || 'dark'; } catch {}
       if (!colors[theme]) theme = 'dark';
       document.documentElement.setAttribute('data-theme', theme);
       document.getElementById('metaThemeColor')?.setAttribute('content', colors[theme]);
@@ -471,7 +471,7 @@
       adminSearch: '',
       completedSet: new Set(readJson('med_completed_lectures', [])),
       completedQuizSet: new Set(),
-      theme: localStorage.getItem('med_theme') || 'dark',
+      theme: new URLSearchParams(location.search).get('theme') || localStorage.getItem('med_theme') || 'dark',
       lastActivity: readJson('med_last_activity', null),
       exams: readJson('med_exams_v1', []),
       studyStats: readJson('med_study_stats', { streak: 0, lastActiveDate: null, todayDate: todayKey(), todayCount: 0 }),

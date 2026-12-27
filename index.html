@@ -969,7 +969,7 @@
       dd.innerHTML = hits.map((h, i) => {
         if (h.kind === 'subject') return `<div class="search-item" onclick="pickSearchResult(${i})"><div style="min-width:0;"><div class="search-item-title auto-dir">📚 ${esc(h.item.name)}</div><div class="search-item-meta"><span class="badge">${esc(h.item.code)}</span></div></div><span class="muted">←</span></div>`;
         const l = h.item; const locked = l.content_type === 'exam_bank' && !state.user;
-        return `<div class="search-item" onclick="pickSearchResult(${i})"><div style="min-width:0;"><div class="search-item-title auto-dir">${locked ? '🔒 ' : ''}${esc(l.title)}</div><div class="search-item-meta"><span class="badge ${l.content_type === 'exam_bank' ? 'badge-warn' : 'badge-neutral'}">${esc(CONTENT_TYPE_LABEL[l.content_type] || l.content_type)}</span>${h.subName ? `<span>${esc(h.subName)}</span>` : ''}</div></div><span class="muted">←</span></div>`;
+        return `<div class="search-item" onclick="pickSearchResult(${i})"><div style="min-width:0;"><div class="search-item-title auto-dir">${locked ? '🔒 ' : ''}${esc(l.title)}</div><div class="search-item-meta"><span class="badge ${l.content_type === 'exam_bank' ? 'badge-warn' : 'badge-neutral'}">${esc(CONTENT_TYPE_LABEL[l.content_type] || l.content_type)}</span>${l.owner_only ? '<span class="badge">لك فقط</span>' : ''}${h.subName ? `<span>${esc(h.subName)}</span>` : ''}</div></div><span class="muted">←</span></div>`;
       }).join('');
       dd.classList.remove('hidden');
     }
@@ -1329,6 +1329,7 @@
                         ${qCount > 0 ? `<span class="badge badge-neutral">${qCount} سؤال</span>` : ''}
                         ${isNewItem(l.created_at, l.id) ? `<span class="badge badge-new">جديد</span>` : ''}
                         ${isHighYield(l) ? `<span class="badge badge-hy">⭐</span>` : ''}
+                        ${l.owner_only ? '<span class="badge">لك فقط</span>' : ''}
                       </div>
                       <button class="btn-sm btn-ghost" onclick="event.stopPropagation(); copyDeepLink('lecture', '${esc(l.id)}')">🔗</button>
                     </div>
@@ -1336,7 +1337,7 @@
                   </div>
                   <div>
                     <div class="card-meta-icons">
-                      ${safeUrl(l.pdf_url) ? '<span>📄 PDF</span>' : ''}
+                      ${l.pdf_url ? '<span>📄 PDF</span>' : ''}
                       ${safeUrl(l.video_url) ? '<span>🎥 فيديو</span>' : ''}
                       ${(l.content_type === 'exam_bank' || qCount > 0) ? '<span>📝 كويز</span>' : ''}
                     </div>
@@ -1354,7 +1355,7 @@
     async function renderLectureView(app) {
       const l = state.currentLecture;
       const done = state.completedSet.has(l.id);
-      const pdfUrl = safeUrl(l.pdf_url), backupUrl = safeUrl(l.backup_url), videoUrl = safeUrl(l.video_url);
+      const pdfUrl = l.pdf_url, backupUrl = safeUrl(l.backup_url), videoUrl = safeUrl(l.video_url);
 
       activeLectureCache = { id: l.id, mcqs: getCachedMcqs(l.id), cards: getCachedCards(l.id) };
 
@@ -1375,6 +1376,7 @@
                   <span class="badge badge-neutral">${esc(CONTENT_TYPE_LABEL[l.content_type] || l.content_type)}</span>
                   ${isNewItem(l.created_at, l.id) ? `<span class="badge badge-new">جديد</span>` : ''}
                   ${isHighYield(l) ? `<span class="badge badge-hy">⭐</span>` : ''}
+                  ${l.owner_only ? '<span class="badge">لك فقط</span>' : ''}
                 </div>
                 <h1 class="auto-dir" style="margin:0; font-size:1.4rem;">${esc(l.title)}</h1>
               </div>
@@ -1407,13 +1409,13 @@
       if (!navigator.onLine) return;
 
       const [commentsRes, mcqsRes, cardsRes] = await Promise.allSettled([
-        db.from('public_comments_view').select('*').eq('lecture_id', l.id).order('is_pinned', { ascending: false }).order('created_at', { ascending: false }),
+        (l.owner_only ? db.from('comments').select('*').eq('lecture_id', l.id).order('is_pinned', { ascending: false }).order('created_at', { ascending: false }) : db.from('public_comments_view').select('*').eq('lecture_id', l.id).order('is_pinned', { ascending: false }).order('created_at', { ascending: false })),
         db.from('mcqs').select('*').eq('lecture_id', l.id).eq('is_deleted', false),
         db.from('flashcards').select('*').eq('lecture_id', l.id).eq('is_deleted', false)
       ]);
       if (state.currentLecture?.id !== l.id) return;
 
-      const comments = commentsRes.status === 'fulfilled' ? (commentsRes.value.data || []) : readJson('med_comments_' + l.id, []);
+      const comments = commentsRes.status === 'fulfilled' ? (commentsRes.value.data || []).map(c => l.owner_only ? { ...c, display_name: 'أنت' } : c) : readJson('med_comments_' + l.id, []);
       if (commentsRes.status === 'fulfilled') { try { localStorage.setItem('med_comments_' + l.id, JSON.stringify(comments)); } catch {} }
       if (mcqsRes.status === 'fulfilled' && mcqsRes.value.data) activeLectureCache.mcqs = mcqsRes.value.data;
       if (cardsRes.status === 'fulfilled' && cardsRes.value.data) activeLectureCache.cards = cardsRes.value.data;
@@ -1421,9 +1423,17 @@
     }
 
 
+    async function resolveLecturePdfUrl(l) {
+      const raw = String(l?.pdf_url || '');
+      if (raw.startsWith('owner-private://')) {
+        const { data, error } = await db.storage.from('owner-private').createSignedUrl(raw.slice('owner-private://'.length), 3600);
+        return error ? '' : data.signedUrl;
+      }
+      return safeUrl(raw);
+    }
     async function openLecturePdf(lecId) {
       const l = state.allLectures.find(x => x.id === lecId) || state.currentLecture;
-      const url = safeUrl(l?.pdf_url); if (!url) return showToast('رابط غير صالح', true);
+      const url = await resolveLecturePdfUrl(l); if (!url) return showToast('رابط غير صالح', true);
       try {
         const res = await fetch(url);
         if (!res.ok) throw 0;
@@ -1435,9 +1445,9 @@
       }
     }
 
-    function downloadLecturePdf(lecId) {
+    async function downloadLecturePdf(lecId) {
       const l = state.allLectures.find(x => x.id === lecId) || state.currentLecture;
-      const url = safeUrl(l?.pdf_url); if (!url) return showToast('رابط غير صالح', true);
+      const url = await resolveLecturePdfUrl(l); if (!url) return showToast('رابط غير صالح', true);
       downloadOrSharePdf(url, `${l.title || 'lecture'}.pdf`);
     }
     function launchActiveLectureQuiz() { if (activeLectureCache.mcqs.length) openQuizLauncher(activeLectureCache.mcqs, state.currentLecture?.title || 'كويز', state.currentLecture?.id || null); }
@@ -1799,18 +1809,20 @@
     }
 
     // ================= Leader & Admin =================
-    function openLeaderPanel() {
+    function openLeaderPanel(privateMode = false) {
+      if (privateMode && !isSuperAdmin()) return;
+      window.__privateContentMode = privateMode === true;
       openModal(`
-        <div class="space-between"><h3 style="margin:0;">إضافة محتوى</h3><button class="btn-sm btn-ghost" onclick="closeModal()">✕</button></div>
+        <div class="space-between"><h3 style="margin:0;">${window.__privateContentMode ? 'إضافة محتوى لك فقط' : 'إضافة محتوى'}</h3><button class="btn-sm btn-ghost" onclick="closeModal()">✕</button></div>
         <div class="tabs" id="leaderTabs">
-          <button class="tab active" data-ltab="sub" onclick="switchLeaderTab('sub')">+ مادة</button>
-          <button class="tab" data-ltab="lec" onclick="switchLeaderTab('lec')">+ محاضرة</button>
+          ${window.__privateContentMode ? '' : '<button class="tab active" data-ltab="sub" onclick="switchLeaderTab(\'sub\')">+ مادة</button>'}
+          <button class="tab ${window.__privateContentMode ? 'active' : ''}" data-ltab="lec" onclick="switchLeaderTab('lec')">+ محاضرة</button>
           <button class="tab" data-ltab="mcq" onclick="switchLeaderTab('mcq')">+ MCQ</button>
           <button class="tab" data-ltab="card" onclick="switchLeaderTab('card')">+ كروت</button>
         </div>
         <div id="leaderBody"></div>
       `);
-      switchLeaderTab('sub');
+      switchLeaderTab(window.__privateContentMode ? 'lec' : 'sub');
     }
     function switchLeaderTab(tab) {
       document.querySelectorAll('#leaderTabs .tab').forEach(btn => btn.classList.toggle('active', btn.dataset.ltab === tab));
@@ -1856,14 +1868,15 @@
     async function addLecture() {
       const btn = document.getElementById('saveLecBtn'), title = document.getElementById('lecTitle').value.trim();
       if (!title) return showToast('أدخل العنوان', true);
-      const payload = { subject_id: document.getElementById('lecSub').value, content_type: document.getElementById('lecType').value, title, pdf_url: document.getElementById('lecPdf').value.trim() || null, backup_url: document.getElementById('lecBackup').value.trim() || null, video_url: document.getElementById('lecVideo').value.trim() || null, summary_note: document.getElementById('lecNote').value.trim() || null, created_by: state.user.id, uploaded_by: state.profile?.full_name || state.user.email.split('@')[0] };
+      const payload = { subject_id: document.getElementById('lecSub').value, content_type: document.getElementById('lecType').value, title, pdf_url: document.getElementById('lecPdf').value.trim() || null, backup_url: document.getElementById('lecBackup').value.trim() || null, video_url: document.getElementById('lecVideo').value.trim() || null, summary_note: document.getElementById('lecNote').value.trim() || null, owner_only: window.__privateContentMode === true, created_by: state.user.id, uploaded_by: state.profile?.full_name || state.user.email.split('@')[0] };
       const fileInput = document.getElementById('lecFile');
       if (fileInput?.files?.length) {
         btn.disabled = true; btn.textContent = 'جاري الرفع...';
         const file = fileInput.files[0], filePath = `lectures/${Date.now()}_${Math.random().toString(36).slice(2)}.${file.name.split('.').pop()}`;
-        const { error: uploadError } = await db.storage.from('lectures-bucket').upload(filePath, file, { contentType: 'application/pdf' });
+        const bucket = window.__privateContentMode ? 'owner-private' : 'lectures-bucket';
+        const { error: uploadError } = await db.storage.from(bucket).upload(filePath, file, { contentType: 'application/pdf' });
         if (uploadError) { btn.disabled = false; btn.textContent = 'إضافة'; return showToast(uploadError.message, true); }
-        payload.pdf_url = db.storage.from('lectures-bucket').getPublicUrl(filePath).data.publicUrl;
+        payload.pdf_url = window.__privateContentMode ? `owner-private://${filePath}` : db.storage.from(bucket).getPublicUrl(filePath).data.publicUrl;
       }
       const { error } = await db.from('lectures').insert(payload);
       if (error) { btn.disabled = false; btn.textContent = 'إضافة'; return showToast(error.message, true); }
@@ -1871,13 +1884,13 @@
       if (state.currentSubject) openSubject(state.currentSubject, payload.content_type); else render();
     }
     async function renderLeaderMcqForm() {
-      const { data: allLecs } = await db.from('lectures').select('id, title, subject_id, content_type').eq('is_deleted', false).order('created_at', { ascending: false });
+      const { data: allLecsRaw } = await db.from('lectures').select('id, title, subject_id, content_type, owner_only').eq('is_deleted', false).order('created_at', { ascending: false }); const allLecs = (allLecsRaw || []).filter(l => !!l.owner_only === (window.__privateContentMode === true));
       document.getElementById('leaderBody').innerHTML = `<label>اسم الكويز</label><input id="mcqCustomTitle" /><label>المادة</label><select id="mcqSub">${state.subjects.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><label>أو ربط بمحاضرة</label><select id="mcqLec"><option value="">— كويز مستقل —</option>${(allLecs || []).map(l => `<option value="${esc(l.id)}">${esc(l.title)}</option>`).join('')}</select><hr style="border-color:var(--border); margin:12px 0;" /><label>السؤال</label><textarea id="mcqQ" rows="2"></textarea><input id="mcqOpt0" placeholder="A" /><input id="mcqOpt1" placeholder="B" /><input id="mcqOpt2" placeholder="C" /><input id="mcqOpt3" placeholder="D" /><select id="mcqCorrect"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select><textarea id="mcqExpInput" rows="2" placeholder="التوضيح"></textarea><button class="btn-primary" onclick="addMcq()">إضافة سؤال</button><hr style="border-color:var(--border); margin:14px 0;" /><textarea id="mcqJsonInput" rows="4" placeholder='[{"question_text":"...","options":["A","B","C","D"],"correct_option_index":0,"explanation":"..."}]'></textarea><button class="btn-success" onclick="importMcqsJson()">📥 استيراد JSON</button>`;
     }
     async function getOrCreateQuizLectureId() {
       const selectedId = document.getElementById('mcqLec').value; if (selectedId) return selectedId;
       const title = document.getElementById('mcqCustomTitle').value.trim(); if (!title) { showToast('اكتب اسم الكويز', true); return null; }
-      const { data, error } = await db.from('lectures').insert({ subject_id: document.getElementById('mcqSub')?.value || state.subjects[0]?.id, content_type: 'exam_bank', title, created_by: state.user.id, uploaded_by: state.profile?.full_name || state.user.email.split('@')[0] }).select('id').single();
+      const { data, error } = await db.from('lectures').insert({ subject_id: document.getElementById('mcqSub')?.value || state.subjects[0]?.id, content_type: 'exam_bank', title, owner_only: window.__privateContentMode === true, created_by: state.user.id, uploaded_by: state.profile?.full_name || state.user.email.split('@')[0] }).select('id').single();
       if (error) { showToast(error.message, true); return null; }
       await loadAllLectures(true); return data.id;
     }
@@ -1904,7 +1917,7 @@
 
 
     async function renderLeaderCardForm() {
-      const { data: allLecs } = await db.from('lectures').select('id, title, subject_id').eq('is_deleted', false).order('created_at', { ascending: false });
+      const { data: allLecsRaw } = await db.from('lectures').select('id, title, subject_id, owner_only').eq('is_deleted', false).order('created_at', { ascending: false }); const allLecs = (allLecsRaw || []).filter(l => !!l.owner_only === (window.__privateContentMode === true));
       document.getElementById('leaderBody').innerHTML = `<label>المحاضرة</label><select id="cardLec">${(allLecs || []).map(l => `<option value="${esc(l.id)}" data-subject="${esc(l.subject_id || '')}">${esc(l.title)}</option>`).join('')}</select><label>وجه الكارت (السؤال)</label><textarea id="cardFront" rows="2"></textarea><label>ظهر الكارت (الإجابة)</label><textarea id="cardBack" rows="2"></textarea><button class="btn-primary" onclick="addFlashcard()">إضافة كارت</button><hr style="border-color:var(--border); margin:14px 0;" /><textarea id="cardJsonInput" rows="4" placeholder='[{"front_text":"...","back_text":"..."}]'></textarea><button class="btn-success" onclick="importFlashcardsJson()">📥 استيراد JSON</button><hr style="border-color:var(--border); margin:14px 0;" /><label>استيراد من Anki (.apkg)</label><input id="cardApkgInput" type="file" accept=".apkg" /><button class="btn-success" onclick="importFlashcardsApkg()">📥 استيراد APKG</button><div class="muted" style="margin-top:6px;">الكروت وصورها وصوتها هيتضافوا للمحاضرة المختارة فوق، والمكرر بيتخطى تلقائيًا.</div>`;
     }
     function selectedCardLecture() {
@@ -2166,7 +2179,7 @@
         { id: 'comments', label: '💬 التعليقات' },
         { id: 'meta', label: '⚙️ الكاش' }
       ];
-      app.innerHTML = `<div class="space-between"><h1 style="margin:0; font-size:1.35rem;">⚙️ الإدارة</h1><button class="btn-sm" onclick="goHome()">→ رجوع</button></div><div class="tabs">${tabs.map(t => `<button class="tab ${state.adminTab === t.id ? 'active' : ''}" onclick="switchAdminTab('${t.id}')">${t.label}</button>`).join('')}</div>${state.adminTab !== 'meta' ? `<input value="${esc(state.adminSearch)}" placeholder="بحث..." oninput="state.adminSearch=this.value; clearTimeout(window.__adminT); window.__adminT=setTimeout(renderAdminTabContent,250);" style="margin-bottom:14px;" />` : ''}<div id="adminBody"><div class="card loading-card">جاري التحميل...</div></div>`;
+      app.innerHTML = `<div class="space-between"><h1 style="margin:0; font-size:1.35rem;">⚙️ الإدارة</h1><div class="row"><button class="btn-sm btn-primary" onclick="openLeaderPanel(true)">+ محتوى لك فقط</button><button class="btn-sm" onclick="goHome()">→ رجوع</button></div></div><div class="tabs">${tabs.map(t => `<button class="tab ${state.adminTab === t.id ? 'active' : ''}" onclick="switchAdminTab('${t.id}')">${t.label}</button>`).join('')}</div>${state.adminTab !== 'meta' ? `<input value="${esc(state.adminSearch)}" placeholder="بحث..." oninput="state.adminSearch=this.value; clearTimeout(window.__adminT); window.__adminT=setTimeout(renderAdminTabContent,250);" style="margin-bottom:14px;" />` : ''}<div id="adminBody"><div class="card loading-card">جاري التحميل...</div></div>`;
       renderAdminTabContent();
     }
     async function renderAdminTabContent() {
@@ -2185,7 +2198,7 @@
         body.innerHTML = items.filter(s => !q || `${s.name} ${s.code}`.toLowerCase().includes(q)).map(s => `<div class="admin-item space-between"><div><strong>${esc(s.name)}</strong> <span class="badge">${esc(s.code)}</span></div><div class="row"><button class="btn-sm" onclick="openEditSubjectById('${esc(s.id)}')">✏️</button><button class="btn-sm ${s.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('subjects').update({is_deleted:${!s.is_deleted}}).eq('id','${esc(s.id)}').then(()=>loadSubjects(true).then(renderAdminTabContent))">${s.is_deleted ? 'استعادة' : 'حذف'}</button></div></div>`).join('');
       } else if (state.adminTab === 'lectures') {
         const { data: items = [] } = await db.from('lectures').select('*').order('created_at', { ascending: false });
-        body.innerHTML = items.filter(l => !q || l.title.toLowerCase().includes(q)).map(l => `<div class="admin-item space-between"><div><strong>${esc(l.title)}</strong> <span class="badge">${esc(l.content_type)}</span></div><button class="btn-sm ${l.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('lectures').update({is_deleted:${!l.is_deleted}}).eq('id','${esc(l.id)}').then(()=>loadAllLectures(true).then(renderAdminTabContent))">${l.is_deleted ? 'استعادة' : 'حذف'}</button></div>`).join('');
+        body.innerHTML = items.filter(l => !q || l.title.toLowerCase().includes(q)).map(l => `<div class="admin-item space-between"><div><strong>${esc(l.title)}</strong> <span class="badge">${esc(l.content_type)}</span>${l.owner_only ? ' <span class="badge">لك فقط</span>' : ''}</div><button class="btn-sm ${l.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('lectures').update({is_deleted:${!l.is_deleted}}).eq('id','${esc(l.id)}').then(()=>loadAllLectures(true).then(renderAdminTabContent))">${l.is_deleted ? 'استعادة' : 'حذف'}</button></div>`).join('');
       } else if (state.adminTab === 'quizzes') {
         const [{ data: allLecs = [] }, { data: allMcqs = [] }] = await Promise.all([
           db.from('lectures').select('*').order('created_at', { ascending: false }),

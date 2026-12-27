@@ -16,8 +16,8 @@
       "type": "image/png"
     }
   ],
-  "background_color": "#f4f7fb",
-  "theme_color": "#f4f7fb",
-  "color_scheme_dark": "#f4f7fb",
-  "color_scheme_light": "#f4f7fb"
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "color_scheme_dark": "#0b1120",
+  "color_scheme_light": "#0b1120"
 }

@@ -234,8 +234,9 @@
     .q-pill.ans-wrong { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
     .q-pill.ans-selected { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
     .q-pill.flagged::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); position: absolute; top: 3px; inset-inline-end: 3px; }
-    .mcq-option { width: 100%; text-align: start; justify-content: flex-start; margin-top: 9px; padding: 13px 14px; background: var(--surface-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); white-space: normal; line-height: 1.5; font-weight: 600; }
+    .mcq-option { width: 100%; display: flex; align-items: center; gap: 6px; text-align: start; justify-content: flex-start; margin-top: 9px; padding: 13px 14px; background: var(--surface-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); white-space: normal; line-height: 1.5; font-weight: 600; }
     .mcq-option:hover:not(:disabled) { border-color: var(--primary); background: var(--card-hover); }
+    .mcq-opt-text { unicode-bidi: plaintext; text-align: start; min-width: 0; }
     .mcq-opt-key { width: 26px; height: 26px; flex-shrink: 0; border-radius: 7px; background: var(--card); border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 800; color: var(--muted); font-family: 'Plus Jakarta Sans', sans-serif; }
     .mcq-option.selected { background: var(--primary-soft); border-color: var(--primary); color: var(--text); }
     .mcq-option.selected .mcq-opt-key { background: var(--primary); color: var(--primary-ink); border-color: transparent; }
@@ -1670,7 +1671,7 @@
           <div style="display:flex; flex-direction:column; gap:12px; margin-top:12px;">
             ${reviewList.map(({ q, i, chosen, correct }) => {
               const opts = Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]');
-              return `<div class="card"><span class="badge ${correct ? 'badge-success' : 'badge-danger'}">${i + 1}</span><div class="auto-dir" style="font-weight:700; margin:8px 0;">${esc(q.question_text)}</div>${opts.map((opt, oi) => `<div class="mcq-option auto-dir ${oi === q.correct_option_index ? 'correct' : (oi === chosen && !correct ? 'wrong' : '')}" style="cursor:default;"><span class="mcq-opt-key">${OPT_LETTERS[oi] || oi + 1}</span><span>${esc(opt)}</span></div>`).join('')}${q.explanation ? `<div class="explanation-box auto-dir">💡 ${esc(q.explanation)}</div>` : ''}</div>`;
+              return `<div class="card"><span class="badge ${correct ? 'badge-success' : 'badge-danger'}">${i + 1}</span><div class="auto-dir" dir="auto" style="font-weight:700; margin:8px 0;">${esc(q.question_text)}</div>${opts.map((opt, oi) => `<div class="mcq-option auto-dir ${oi === q.correct_option_index ? 'correct' : (oi === chosen && !correct ? 'wrong' : '')}" style="cursor:default;"><span class="mcq-opt-key">${OPT_LETTERS[oi] || oi + 1}</span><span class="mcq-opt-text" dir="auto">${esc(opt)}</span></div>`).join('')}${q.explanation ? `<div class="explanation-box auto-dir" dir="auto">💡 ${esc(q.explanation)}</div>` : ''}</div>`;
             }).join('')}
           </div>
         `;
@@ -1692,14 +1693,14 @@
         </div>
         <div class="quiz-nav-grid">${quiz.questions.map((item, i) => `<button class="q-pill ${i === quiz.idx ? 'current' : ''} ${quiz.flagged[i] ? 'flagged' : ''} ${quiz.answers[i] !== undefined ? (isStudy ? (quiz.answers[i] === item.correct_option_index ? 'ans-correct' : 'ans-wrong') : 'ans-selected') : ''}" onclick="state.activeQuiz.idx=${i}; saveActiveQuizProgress(); render();">${i + 1}</button>`).join('')}</div>
         <div class="card" style="padding:22px;">
-          <h3 class="auto-dir" style="margin:0 0 12px; line-height:1.65;">${esc(q.question_text)}</h3>
+          <h3 class="auto-dir" dir="auto" style="margin:0 0 12px; line-height:1.65;">${esc(q.question_text)}</h3>
           ${opts.map((opt, i) => {
             let cls = 'mcq-option auto-dir';
             if (isStudy && isAnswered) { if (i === q.correct_option_index) cls += ' correct'; else if (i === chosen) cls += ' wrong'; }
             else if (!isStudy && i === chosen) cls += ' selected';
-            return `<button class="${cls}" ${isStudy && isAnswered ? 'disabled' : ''} onclick="selectQuizAnswer(${i})"><span class="mcq-opt-key">${OPT_LETTERS[i] || i + 1}</span><span>${esc(opt)}</span></button>`;
+            return `<button class="${cls}" ${isStudy && isAnswered ? 'disabled' : ''} onclick="selectQuizAnswer(${i})"><span class="mcq-opt-key">${OPT_LETTERS[i] || i + 1}</span><span class="mcq-opt-text" dir="auto">${esc(opt)}</span></button>`;
           }).join('')}
-          ${isStudy && isAnswered && q.explanation ? `<div class="explanation-box auto-dir">💡 ${esc(q.explanation)}</div>` : ''}
+          ${isStudy && isAnswered && q.explanation ? `<div class="explanation-box auto-dir" dir="auto">💡 ${esc(q.explanation)}</div>` : ''}
         </div>
         <div class="space-between" style="margin-top:16px;">
           <button onclick="state.activeQuiz.idx--; saveActiveQuizProgress(); render();" ${quiz.idx === 0 ? 'disabled' : ''}>→ السابق</button>

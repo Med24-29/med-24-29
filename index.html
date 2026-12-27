@@ -256,7 +256,7 @@
 
     .comment-item { background: var(--surface-inset); padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
     .comment-item.pinned { border-color: var(--primary); background: var(--primary-soft); }
-    .admin-item { background: var(--surface-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 10px; }
+    .admin-item { background: var(--surface-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 10px; overflow-wrap: anywhere; }
     .empty-state { text-align: center; padding: 28px 20px; color: var(--muted); }
     .loading-card { text-align: center; padding: 36px 20px; color: var(--muted); }
 
@@ -2218,8 +2218,17 @@
         window.__adminMcqsCache = mcqs;
         body.innerHTML = mcqs.filter(m => !q || m.question_text.toLowerCase().includes(q)).map(m => `<div class="admin-item space-between"><div class="auto-dir" style="flex:1;">${esc(m.question_text)}</div><div class="row"><button class="btn-sm" onclick="openEditMcqModal('${esc(m.id)}')">✏️</button><button class="btn-sm ${m.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('mcqs').update({is_deleted:${!m.is_deleted}}).eq('id','${esc(m.id)}').then(renderAdminTabContent)">${m.is_deleted ? 'استعادة' : 'حذف'}</button></div></div>`).join('');
       } else if (state.adminTab === 'flashcards') {
-        const { data: cards = [] } = await db.from('flashcards').select('*').order('created_at', { ascending: false }).limit(150);
-        body.innerHTML = cards.filter(c => !q || `${c.front_text} ${c.back_text}`.toLowerCase().includes(q)).map(c => `<div class="admin-item space-between"><div><strong>${esc(c.front_text)}</strong></div><button class="btn-sm ${c.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('flashcards').update({is_deleted:${!c.is_deleted}}).eq('id','${esc(c.id)}').then(renderAdminTabContent)">${c.is_deleted ? 'استعادة' : 'حذف'}</button></div>`).join('');
+        let cardsQuery = db.from('flashcards').select('id, front_text, is_deleted').order('created_at', { ascending: false }).limit(50);
+        if (q) {
+          const safeQ = q.replace(/[%_,()]/g, ' ').trim();
+          if (safeQ) cardsQuery = cardsQuery.or(`front_text.ilike.%${safeQ}%,back_text.ilike.%${safeQ}%`);
+        }
+        const { data: cards = [], error: cardsError } = await cardsQuery;
+        if (cardsError) {
+          body.innerHTML = `<div class="card empty-state">تعذر تحميل الكروت. <button class="btn-sm" onclick="renderAdminTabContent()">إعادة المحاولة</button></div>`;
+          return;
+        }
+        body.innerHTML = cards.map(c => `<div class="admin-item space-between"><div style="flex:1; min-width:0;"><strong>${esc(c.front_text)}</strong></div><button class="btn-sm ${c.is_deleted ? 'btn-success' : 'btn-danger'}" onclick="db.from('flashcards').update({is_deleted:${!c.is_deleted}}).eq('id','${esc(c.id)}').then(renderAdminTabContent)">${c.is_deleted ? 'استعادة' : 'حذف'}</button></div>`).join('') || `<div class="card empty-state">لا توجد كروت</div>`;
       } else if (state.adminTab === 'profiles') {
         const { data: users = [] } = await db.from('profiles').select('*').order('full_name', { ascending: true });
         body.innerHTML = users.filter(u => !q || (u.full_name || '').toLowerCase().includes(q)).map(u => `<div class="admin-item space-between"><div><strong>${esc(u.full_name || 'بدون اسم')}</strong> <span class="badge">${u.is_super_admin ? 'مالك' : (u.role === 'leader' ? 'أدمن' : 'طالب')}</span></div>${!u.is_super_admin ? `<button class="btn-sm ${u.role === 'leader' ? 'btn-danger' : 'btn-primary'}" onclick="toggleLeaderRole('${esc(u.id)}', '${u.role === 'leader' ? 'student' : 'leader'}')">${u.role === 'leader' ? 'إزالة' : 'تعيين أدمن'}</button>` : ''}</div>`).join('');

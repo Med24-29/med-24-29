@@ -1,9 +1,12 @@
-const CACHE_NAME = 'med-24-29-offline-v110';
+const CACHE_NAME = 'med-24-29-offline-v111';
 const PDF_CACHE = 'med-24-29-pdfs-v1';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './manifest-dark.json',
+  './manifest-light.json',
+  './manifest-warm.json',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'
 ];
 

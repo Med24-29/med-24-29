@@ -4,10 +4,10 @@
   "description": "محاضرات، ملفات، كويزات تفاعلية، بنك غلطاتي، وكروت مراجعة لطلاب الطب.",
   "lang": "ar",
   "dir": "rtl",
+  "id": "./",
+  "scope": "./",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0b1120",
-  "theme_color": "#0b1120",
   "orientation": "any",
   "icons": [
     {
@@ -15,5 +15,7 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120"
 }

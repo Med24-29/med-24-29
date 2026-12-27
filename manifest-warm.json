@@ -1,0 +1,21 @@
+{
+  "name": "Med 24-29 | منصة طلاب الطب",
+  "short_name": "Med 24-29",
+  "description": "محاضرات، ملفات، كويزات تفاعلية، بنك غلطاتي، وكروت مراجعة لطلاب الطب.",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "./",
+  "scope": "./",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3209/3209074.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "background_color": "#171412",
+  "theme_color": "#171412"
+}

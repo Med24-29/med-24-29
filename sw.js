@@ -1,4 +1,4 @@
-const CACHE_NAME = 'med-24-29-offline-v104';
+const CACHE_NAME = 'med-24-29-offline-v105';
 const PDF_CACHE = 'med-24-29-pdfs-v1';
 const CORE_ASSETS = [
   './',

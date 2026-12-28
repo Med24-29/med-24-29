@@ -245,6 +245,13 @@
     .q-pill.ans-wrong { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
     .q-pill.ans-selected { background: var(--primary-soft); border-color: transparent; color: var(--primary); }
     .q-pill.flagged::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); position: absolute; top: 3px; inset-inline-end: 3px; }
+    .quiz-nav-grid.compact { display: grid; grid-template-columns: repeat(auto-fill, minmax(14px, 1fr)); gap: 5px; margin: 10px 0; }
+    .quiz-nav-grid.compact .q-pill { min-width: 0; width: 100%; height: 9px; padding: 0; border-radius: 999px; border-width: 1.5px; background: transparent; font-size: 0; }
+    .quiz-nav-grid.compact .q-pill.current { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+    .quiz-nav-grid.compact .q-pill.ans-correct { background: var(--success); border-color: var(--success); }
+    .quiz-nav-grid.compact .q-pill.ans-wrong { background: var(--danger); border-color: var(--danger); }
+    .quiz-nav-grid.compact .q-pill.ans-selected { background: var(--primary); border-color: var(--primary); }
+    .quiz-nav-grid.compact .q-pill.flagged::after { width: 5px; height: 5px; top: -4px; inset-inline-end: -2px; }
     .mcq-option { width: 100%; display: flex; align-items: center; gap: 6px; text-align: start; justify-content: flex-start; margin-top: 9px; padding: 13px 14px; background: var(--surface-inset); border: 1px solid var(--border); border-radius: var(--radius-sm); white-space: normal; line-height: 1.5; font-weight: 600; }
     .mcq-option:hover:not(:disabled) { border-color: var(--primary); background: var(--card-hover); }
     .mcq-opt-text { unicode-bidi: plaintext; text-align: start; min-width: 0; }
@@ -1732,7 +1739,7 @@
             <button class="btn-sm ${quiz.flagged[quiz.idx] ? 'btn-warn' : ''}" onclick="toggleFlagCurrentQuestion()">🚩</button>
           </div>
         </div>
-        <div class="quiz-nav-grid">${quiz.questions.map((item, i) => `<button class="q-pill ${i === quiz.idx ? 'current' : ''} ${quiz.flagged[i] ? 'flagged' : ''} ${quiz.answers[i] !== undefined ? (isStudy ? (quiz.answers[i] === item.correct_option_index ? 'ans-correct' : 'ans-wrong') : 'ans-selected') : ''}" onclick="state.activeQuiz.idx=${i}; saveActiveQuizProgress(); render();">${i + 1}</button>`).join('')}</div>
+        <div class="quiz-nav-grid ${total > 30 ? 'compact' : ''}">${quiz.questions.map((item, i) => `<button class="q-pill ${i === quiz.idx ? 'current' : ''} ${quiz.flagged[i] ? 'flagged' : ''} ${quiz.answers[i] !== undefined ? (isStudy ? (quiz.answers[i] === item.correct_option_index ? 'ans-correct' : 'ans-wrong') : 'ans-selected') : ''}" title="سؤال ${i + 1}" aria-label="سؤال ${i + 1}" onclick="state.activeQuiz.idx=${i}; saveActiveQuizProgress(); render();">${total > 30 ? '' : i + 1}</button>`).join('')}</div>
         <div class="card" style="padding:22px;">
           <h3 class="auto-dir" dir="auto" style="margin:0 0 12px; line-height:1.65;">${esc(q.question_text)}</h3>
           ${opts.map((opt, i) => {

@@ -484,6 +484,20 @@
 
     const isLeader = () => state.profile?.role === 'leader' || state.profile?.is_super_admin === true;
     const isSuperAdmin = () => state.profile?.is_super_admin === true;
+    const visibleLecturesOnly = list => (Array.isArray(list) ? list : []).filter(l => !l?.owner_only || isSuperAdmin());
+    const publicLecturesOnly = list => (Array.isArray(list) ? list : []).filter(l => !l?.owner_only);
+    function purgePrivateContentFromClient() {
+      const privateIds = new Set(state.allLectures.filter(l => l?.owner_only).map(l => l.id));
+      state.allLectures = publicLecturesOnly(state.allLectures);
+      state.lectures = publicLecturesOnly(state.lectures);
+      if (state.currentLecture?.owner_only) state.currentLecture = null;
+      memMcqsCache = memMcqsCache.filter(m => !privateIds.has(m.lecture_id));
+      memCardsCache = memCardsCache.filter(c => !privateIds.has(c.lecture_id));
+      refreshExamBankList();
+      idbSet('med_lectures_cache', state.allLectures);
+      idbSet('med_mcqs_cache', memMcqsCache);
+      idbSet('med_cards_cache', memCardsCache);
+    }
     function completedQuizzesKey() { return state.user?.id ? `med_completed_quizzes_${state.user.id}` : null; }
     function loadLocalCompletedQuizzes() {
       const key = completedQuizzesKey();
@@ -786,6 +800,7 @@
           localStorage.setItem('med_completed_lectures', JSON.stringify([...state.completedSet]));
           persistCompletedQuizzes();
         }
+        if (!isSuperAdmin()) purgePrivateContentFromClient();
         if (isSuperAdmin()) loadUsersCount();
       } catch {}
     }
@@ -845,7 +860,7 @@
       if (!email || !password) return showToast('أدخل البريد الإلكتروني وكلمة المرور', true);
       const { data, error } = await db.auth.signInWithPassword({ email, password });
       if (error) return showToast(error.message, true);
-      state.user = data.user; await loadProfile(); await syncWrongAnswers(); updateAuthUI(); closeModal(); render();
+      state.user = data.user; state.profile = null; purgePrivateContentFromClient(); await loadProfile(); await loadAllLectures(true); await syncOfflineBank(true); await syncWrongAnswers(); updateAuthUI(); closeModal(); render();
     }
     async function doSignup() {
       const full_name = document.getElementById('authName').value.trim() || 'طالب';
@@ -861,7 +876,7 @@
       explicitLogout = true; stopQuizTimer(); await db.auth.signOut(); explicitLogout = false;
       localStorage.removeItem('med_profile_cache');
       localStorage.removeItem('med_active_quiz_resume');
-      state.user = null; state.profile = null; state.usersCount = 0; state.showAdmin = false; state.activeQuiz = null; state.completedQuizSet = new Set();
+      purgePrivateContentFromClient(); state.user = null; state.profile = null; state.usersCount = 0; state.showAdmin = false; state.activeQuiz = null; state.completedQuizSet = new Set();
       updateAuthUI(); render();
     }
 
@@ -902,7 +917,7 @@
     }
     async function loadAllLectures(force = false) {
       try {
-        const cached = await idbGet('med_lectures_cache', readJson('med_lectures_cache', []));
+        const cachedRaw = await idbGet('med_lectures_cache', readJson('med_lectures_cache', [])); const cached = visibleLecturesOnly(cachedRaw);
         if (navigator.onLine) {
           const remoteVer = await getDataVersion();
           const cachedVer = Number(localStorage.getItem('med_lectures_ver') || 0);
@@ -916,7 +931,7 @@
           if (!error && data) {
             state.allLectures = data;
             refreshExamBankList();
-            await idbSet('med_lectures_cache', data);
+            await idbSet('med_lectures_cache', publicLecturesOnly(data));
             localStorage.setItem('med_lectures_ver', String(remoteVer));
             if (state.currentSubject) state.lectures = data.filter(l => l.subject_id === state.currentSubject.id);
             return;
@@ -955,10 +970,11 @@
         ]);
         if (!mcqsRes.error && mcqsRes.data) {
           memMcqsCache = mcqsRes.data;
-          await idbSet('med_mcqs_cache', mcqsRes.data);
+          const privateIds = new Set(state.allLectures.filter(l => l?.owner_only).map(l => l.id));
+          await idbSet('med_mcqs_cache', mcqsRes.data.filter(m => !privateIds.has(m.lecture_id)));
           refreshExamBankList();
         }
-        if (!cardsRes.error && cardsRes.data) { memCardsCache = cardsRes.data; await idbSet('med_cards_cache', cardsRes.data); }
+        if (!cardsRes.error && cardsRes.data) { memCardsCache = cardsRes.data; const privateIds = new Set(state.allLectures.filter(l => l?.owner_only).map(l => l.id)); await idbSet('med_cards_cache', cardsRes.data.filter(c => !privateIds.has(c.lecture_id))); }
         if (bankVer !== undefined) localStorage.setItem('med_bank_ver', String(bankVer));
       } catch {}
     }
@@ -2301,11 +2317,19 @@
         ]);
       } catch {}
 
-      memMcqsCache = Array.isArray(cachedMcqs) ? cachedMcqs : [];
-      memCardsCache = Array.isArray(cachedCards) ? cachedCards : [];
-
       const cachedSubs = readJson('med_subjects_cache', []);
       const cachedProfile = readJson('med_profile_cache', null);
+      const cachedPrivateIds = new Set((Array.isArray(cachedLecs) ? cachedLecs : []).filter(l => l?.owner_only).map(l => l.id));
+      if (!cachedProfile?.is_super_admin) {
+        cachedLecs = publicLecturesOnly(cachedLecs);
+        cachedMcqs = (Array.isArray(cachedMcqs) ? cachedMcqs : []).filter(m => !cachedPrivateIds.has(m.lecture_id));
+        cachedCards = (Array.isArray(cachedCards) ? cachedCards : []).filter(c => !cachedPrivateIds.has(c.lecture_id));
+        idbSet('med_lectures_cache', cachedLecs);
+        idbSet('med_mcqs_cache', cachedMcqs);
+        idbSet('med_cards_cache', cachedCards);
+      }
+      memMcqsCache = Array.isArray(cachedMcqs) ? cachedMcqs : [];
+      memCardsCache = Array.isArray(cachedCards) ? cachedCards : [];
 
       if (!navigator.onLine && cachedProfile) {
         state.user = { id: cachedProfile.id, email: '' };

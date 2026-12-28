@@ -921,7 +921,7 @@
         if (navigator.onLine) {
           const remoteVer = await getDataVersion();
           const cachedVer = Number(localStorage.getItem('med_lectures_ver') || 0);
-          if (!force && cached?.length && remoteVer === cachedVer) {
+          if (!force && !isSuperAdmin() && cached?.length && remoteVer === cachedVer) {
             state.allLectures = cached;
             refreshExamBankList();
             if (state.currentSubject) state.lectures = cached.filter(l => l.subject_id === state.currentSubject.id);
@@ -960,7 +960,7 @@
       if (!navigator.onLine) return;
       try {
         let bankVer;
-        if (!force && memMcqsCache.length) {
+        if (!force && !isSuperAdmin() && memMcqsCache.length) {
           bankVer = await getDataVersion();
           if (bankVer === Number(localStorage.getItem('med_bank_ver') || 0)) return;
         }

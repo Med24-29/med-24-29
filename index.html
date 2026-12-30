@@ -493,8 +493,13 @@
     const isSuperAdmin = () => state.profile?.is_super_admin === true;
     const visibleLecturesOnly = list => (Array.isArray(list) ? list : []).filter(l => !l?.owner_only || isSuperAdmin());
     const publicLecturesOnly = list => (Array.isArray(list) ? list : []).filter(l => !l?.owner_only);
+    function purgePrivateCommentCaches(ids) {
+      (ids || []).forEach(id => { try { localStorage.removeItem('med_comments_' + id); } catch {} });
+    }
     function purgePrivateContentFromClient() {
       const privateIds = new Set(state.allLectures.filter(l => l?.owner_only).map(l => l.id));
+      if (state.currentLecture?.owner_only) privateIds.add(state.currentLecture.id);
+      purgePrivateCommentCaches(privateIds);
       state.allLectures = publicLecturesOnly(state.allLectures);
       state.lectures = publicLecturesOnly(state.lectures);
       if (state.currentLecture?.owner_only) state.currentLecture = null;
@@ -898,6 +903,7 @@
     }
 
     let dataVersionPromise = null;
+    let lecturesLoadPromise = null;
     function getDataVersion() {
       if (!dataVersionPromise) {
         dataVersionPromise = db.from('app_meta').select('version_num').eq('key', 'data_version').single()
@@ -923,6 +929,7 @@
       }
     }
     async function loadAllLectures(force = false) {
+      const run = (async () => {
       try {
         const cachedRaw = await idbGet('med_lectures_cache', readJson('med_lectures_cache', [])); const cached = visibleLecturesOnly(cachedRaw);
         if (navigator.onLine) {
@@ -937,6 +944,7 @@
           const { data, error } = await db.from('lectures').select('*').eq('is_deleted', false).order('created_at', { ascending: true });
           if (!error && data) {
             state.allLectures = data;
+            purgePrivateCommentCaches(data.filter(l => l?.owner_only).map(l => l.id));
             refreshExamBankList();
             await idbSet('med_lectures_cache', publicLecturesOnly(data));
             localStorage.setItem('med_lectures_ver', String(remoteVer));
@@ -947,6 +955,9 @@
         state.allLectures = cached || [];
         refreshExamBankList();
       } catch {}
+      })();
+      lecturesLoadPromise = run;
+      try { await run; } finally { if (lecturesLoadPromise === run) lecturesLoadPromise = null; }
     }
     async function loadExams() {
       const cached = readJson('med_exams_v1', null);
@@ -966,6 +977,7 @@
     async function syncOfflineBank(force = false) {
       if (!navigator.onLine) return;
       try {
+        if (lecturesLoadPromise) await lecturesLoadPromise;
         let bankVer;
         if (!force && !isSuperAdmin() && memMcqsCache.length) {
           bankVer = await getDataVersion();
@@ -1440,7 +1452,7 @@
         `;
       };
 
-      draw(readJson('med_comments_' + l.id, []));
+      draw(l.owner_only ? [] : readJson('med_comments_' + l.id, []));
       if (!navigator.onLine) return;
 
       const [commentsRes, mcqsRes, cardsRes] = await Promise.allSettled([
@@ -1450,8 +1462,9 @@
       ]);
       if (state.currentLecture?.id !== l.id) return;
 
-      const comments = commentsRes.status === 'fulfilled' ? (commentsRes.value.data || []).map(c => l.owner_only ? { ...c, display_name: 'أنت' } : c) : readJson('med_comments_' + l.id, []);
-      if (commentsRes.status === 'fulfilled') { try { localStorage.setItem('med_comments_' + l.id, JSON.stringify(comments)); } catch {} }
+      const comments = commentsRes.status === 'fulfilled' ? (commentsRes.value.data || []).map(c => l.owner_only ? { ...c, display_name: 'أنت' } : c) : (l.owner_only ? [] : readJson('med_comments_' + l.id, []));
+      if (l.owner_only) purgePrivateCommentCaches([l.id]);
+      else if (commentsRes.status === 'fulfilled') { try { localStorage.setItem('med_comments_' + l.id, JSON.stringify(comments)); } catch {} }
       if (mcqsRes.status === 'fulfilled' && mcqsRes.value.data) activeLectureCache.mcqs = mcqsRes.value.data;
       if (cardsRes.status === 'fulfilled' && cardsRes.value.data) activeLectureCache.cards = cardsRes.value.data;
       draw(comments);

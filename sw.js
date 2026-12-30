@@ -1,4 +1,4 @@
-const CACHE_NAME = 'med-24-29-offline-v116';
+const CACHE_NAME = 'med-24-29-offline-v117';
 const PDF_CACHE = 'med-24-29-pdfs-v1';
 const CORE_ASSETS = [
   './',
@@ -18,11 +18,13 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== PDF_CACHE).map((k) => caches.delete(k)))
-    )
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== PDF_CACHE).map((k) => caches.delete(k)));
+    const pdfCache = await caches.open(PDF_CACHE);
+    const pdfRequests = await pdfCache.keys();
+    await Promise.all(pdfRequests.filter((req) => req.url.includes('/owner-private/') || req.url.includes('/object/sign/')).map((req) => pdfCache.delete(req)));
+  })());
   self.clients.claim();
 });
 
@@ -31,6 +33,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = req.url;
+
+  // الملفات الخاصة والروابط الموقعة لا تدخل كاش الجهاز أبداً
+  if (url.includes('/owner-private/') || url.includes('/object/sign/')) return;
 
   // ملفات PDF من Supabase Storage: Cache-first عشان التحميل المتكرر ما يستهلكش نقل بيانات
   if (url.includes('supabase.co/storage/')) {

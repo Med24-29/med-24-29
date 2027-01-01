@@ -369,6 +369,87 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_I2nWW8Gi3u0FsfZEEe6kUQ_Gc3eO1rV';
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 
+    // ================= AI Helper (مع كاش لتوفير الاستهلاك) =================
+    const AI_ENDPOINT = 'https://nawrohbdexfrssdzvyhs.supabase.co/functions/v1/ai-helper';
+    const AI_CACHE_KEY = 'med_ai_exp_cache_v1';
+
+    function getAiCache() { return readJson(AI_CACHE_KEY, {}); }
+    function saveAiCache(cache) {
+      try { localStorage.setItem(AI_CACHE_KEY, JSON.stringify(cache)); } catch {}
+    }
+
+    async function askMedAIExplanation(cacheKey, promptText, targetId, btnEl) {
+      const box = document.getElementById(targetId);
+      if (!box) return;
+
+      box.classList.remove('hidden');
+      box.dir = 'auto';
+      box.style.whiteSpace = 'pre-wrap';
+
+      const cache = getAiCache();
+      if (cache[cacheKey]) {
+        box.textContent = cache[cacheKey];
+        if (btnEl) btnEl.classList.add('hidden');
+        return;
+      }
+
+      if (!navigator.onLine) {
+        box.textContent = 'محتاج اتصال بالإنترنت لجلب الشرح أول مرة.';
+        return;
+      }
+
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'جاري الشرح...'; }
+      box.textContent = 'جاري تجهيز الشرح...';
+
+      try {
+        const res = await fetch(AI_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: promptText }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'تعذر جلب الشرح');
+
+        const text = String(data.text || '').trim();
+        cache[cacheKey] = text;
+        saveAiCache(cache);
+
+        box.textContent = text;
+        if (btnEl) btnEl.classList.add('hidden');
+      } catch (err) {
+        box.textContent = 'حصل خطأ: ' + (err.message || err);
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'إعادة المحاولة'; }
+      }
+    }
+
+    function requestQuizAiExplain(idx, targetId, btnEl) {
+      const quiz = state.activeQuiz;
+      if (!quiz) return;
+      const q = quiz.questions[idx];
+      if (!q) return;
+
+      const opts = Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]');
+      const chosenIdx = quiz.answers[idx];
+      const correctText = opts[q.correct_option_index] || '';
+      const chosenText = chosenIdx !== undefined ? (opts[chosenIdx] || '') : '';
+      const isCorrect = chosenIdx === q.correct_option_index;
+
+      const cacheKey = `${q.id || q.question_text.slice(0, 60)}_${chosenIdx ?? 'na'}`;
+      const prompt = [
+        `السؤال: ${q.question_text}`,
+        `الاختيارات: ${opts.map((o, i) => `${OPT_LETTERS[i]}) ${o}`).join(' | ')}`,
+        `الإجابة الصحيحة: ${OPT_LETTERS[q.correct_option_index]}) ${correctText}`,
+        chosenIdx !== undefined && !isCorrect
+          ? `إجابة الطالب الخاطئة: ${OPT_LETTERS[chosenIdx]}) ${chosenText}`
+          : '',
+        isCorrect
+          ? 'اشرح باختصار ليه الإجابة الصحيحة صح.'
+          : 'اشرح باختصار ليه إجابة الطالب غلط وليه الإجابة الصحيحة صح.'
+      ].filter(Boolean).join('\n');
+
+      askMedAIExplanation(cacheKey, prompt, targetId, btnEl);
+    }
+
     // ================= IndexedDB للكاش الكبير =================
     const IDB_NAME = 'med_24_29_db';
     const IDB_STORE = 'kv';
@@ -1470,7 +1551,6 @@
       draw(comments);
     }
 
-
     async function resolveLecturePdfUrl(l) {
       const raw = String(l?.pdf_url || '');
       if (raw.startsWith('owner-private://')) {
@@ -1732,7 +1812,7 @@
           <div style="display:flex; flex-direction:column; gap:12px; margin-top:12px;">
             ${reviewList.map(({ q, i, chosen, correct }) => {
               const opts = Array.isArray(q.options) ? q.options : JSON.parse(q.options || '[]');
-              return `<div class="card"><span class="badge ${correct ? 'badge-success' : 'badge-danger'}">${i + 1}</span><div class="auto-dir" dir="auto" style="font-weight:700; margin:8px 0;">${esc(q.question_text)}</div>${opts.map((opt, oi) => `<div class="mcq-option auto-dir ${oi === q.correct_option_index ? 'correct' : (oi === chosen && !correct ? 'wrong' : '')}" dir="${textDir(opt)}" style="cursor:default;"><span class="mcq-opt-key">${OPT_LETTERS[oi] || oi + 1}</span><span class="mcq-opt-text" dir="auto">${esc(opt)}</span></div>`).join('')}${q.explanation ? `<div class="explanation-box auto-dir" dir="auto">💡 ${esc(q.explanation)}</div>` : ''}</div>`;
+              return `<div class="card"><span class="badge ${correct ? 'badge-success' : 'badge-danger'}">${i + 1}</span><div class="auto-dir" dir="auto" style="font-weight:700; margin:8px 0;">${esc(q.question_text)}</div>${opts.map((opt, oi) => `<div class="mcq-option auto-dir ${oi === q.correct_option_index ? 'correct' : (oi === chosen && !correct ? 'wrong' : '')}" dir="${textDir(opt)}" style="cursor:default;"><span class="mcq-opt-key">${OPT_LETTERS[oi] || oi + 1}</span><span class="mcq-opt-text" dir="auto">${esc(opt)}</span></div>`).join('')}${q.explanation ? `<div class="explanation-box auto-dir" dir="auto">💡 ${esc(q.explanation)}</div>` : ''}${!correct ? `<div style="margin-top:8px;"><button class="btn-sm btn-primary" onclick="requestQuizAiExplain(${i}, 'aiExpRev_${i}', this)">ليه إجابتي غلط؟</button><div id="aiExpRev_${i}" class="explanation-box auto-dir hidden" dir="auto"></div></div>` : ''}</div>`;
             }).join('')}
           </div>
         `;
@@ -1762,6 +1842,12 @@
             return `<button class="${cls}" dir="${textDir(opt)}" ${isStudy && isAnswered ? 'disabled' : ''} onclick="selectQuizAnswer(${i})"><span class="mcq-opt-key">${OPT_LETTERS[i] || i + 1}</span><span class="mcq-opt-text" dir="auto">${esc(opt)}</span></button>`;
           }).join('')}
           ${isStudy && isAnswered && q.explanation ? `<div class="explanation-box auto-dir" dir="auto">💡 ${esc(q.explanation)}</div>` : ''}
+          ${isStudy && isAnswered ? `
+            <div style="margin-top:10px;">
+              <button class="btn-sm btn-primary" onclick="requestQuizAiExplain(${quiz.idx}, 'aiExpLive_${quiz.idx}', this)">${chosen === q.correct_option_index ? 'اشرح لي السبب' : 'ليه إجابتي غلط؟'}</button>
+              <div id="aiExpLive_${quiz.idx}" class="explanation-box auto-dir hidden" dir="auto"></div>
+            </div>
+          ` : ''}
         </div>
         <div class="space-between" style="margin-top:16px;">
           <button onclick="state.activeQuiz.idx--; saveActiveQuizProgress(); render();" ${quiz.idx === 0 ? 'disabled' : ''}>→ السابق</button>
@@ -1963,7 +2049,6 @@
       showToast(`تم استيراد ${valid.length} سؤال`); document.getElementById('mcqJsonInput').value = ''; render();
     }
 
-
     async function renderLeaderCardForm() {
       const { data: allLecsRaw } = await db.from('lectures').select('id, title, subject_id, owner_only').eq('is_deleted', false).order('created_at', { ascending: false }); const allLecs = (allLecsRaw || []).filter(l => !!l.owner_only === (window.__privateContentMode === true));
       document.getElementById('leaderBody').innerHTML = `<label>المحاضرة</label><select id="cardLec">${(allLecs || []).map(l => `<option value="${esc(l.id)}" data-subject="${esc(l.subject_id || '')}">${esc(l.title)}</option>`).join('')}</select><label>وجه الكارت (السؤال)</label><textarea id="cardFront" rows="2"></textarea><label>ظهر الكارت (الإجابة)</label><textarea id="cardBack" rows="2"></textarea><button class="btn-primary" onclick="addFlashcard()">إضافة كارت</button><hr style="border-color:var(--border); margin:14px 0;" /><textarea id="cardJsonInput" rows="4" placeholder='[{"front_text":"...","back_text":"..."}]'></textarea><button class="btn-success" onclick="importFlashcardsJson()">📥 استيراد JSON</button><hr style="border-color:var(--border); margin:14px 0;" /><label>استيراد من Anki (.apkg)</label><input id="cardApkgInput" type="file" accept=".apkg" /><button class="btn-success" onclick="importFlashcardsApkg()">📥 استيراد APKG</button><div class="muted" style="margin-top:6px;">الكروت وصورها وصوتها هيتضافوا للمحاضرة المختارة فوق، والمكرر بيتخطى تلقائيًا.</div>`;
@@ -2072,7 +2157,6 @@
             cards.push({ front_text: fields[0], back_text: fields.slice(1).join('\n') });
           }
         }
-        // dedupe within file and against existing cards on this lecture
         const seen = new Set();
         cards = cards.filter(c => { const k = c.front_text + '\x1f' + c.back_text; if (seen.has(k)) return false; seen.add(k); return true; });
         const { data: existing } = await db.from('flashcards').select('front_text, back_text').eq('lecture_id', lec.lecture_id).eq('is_deleted', false);

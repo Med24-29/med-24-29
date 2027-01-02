@@ -847,24 +847,50 @@
       document.getElementById('leaderBtn').classList.toggle('hidden', !isLeader());
       document.getElementById('adminBtn').classList.toggle('hidden', !isSuperAdmin());
     }
-    function openAuthModal() {
+    function openAuthModal(mode = 'login') {
       openModal(`
-        <div class="space-between" style="margin-bottom:8px;">
-          <h3 style="margin:0;">دخول / حساب جديد</h3>
+        <div class="space-between" style="margin-bottom:14px;">
+          <h3 style="margin:0;">أهلاً بك في Med 24-29</h3>
           <button class="btn-sm btn-ghost" onclick="closeModal()">✕</button>
         </div>
-        <label for="authName">الاسم (للحساب الجديد)</label>
-        <input id="authName" placeholder="الاسم الكامل" />
+
+        <div class="segmented" style="width:100%; display:grid; grid-template-columns:1fr 1fr; margin-bottom:16px;" role="tablist">
+          <button id="authTabLogin" type="button" class="${mode === 'login' ? 'active' : ''}" onclick="switchAuthMode('login')">تسجيل الدخول</button>
+          <button id="authTabSignup" type="button" class="${mode === 'signup' ? 'active' : ''}" onclick="switchAuthMode('signup')">حساب جديد</button>
+        </div>
+
+        <div id="authNameWrap" class="${mode === 'signup' ? '' : 'hidden'}">
+          <label for="authName">الاسم الكامل</label>
+          <input id="authName" placeholder="الاسم الكامل" />
+        </div>
+
         <label for="authEmail">البريد الإلكتروني</label>
         <input id="authEmail" type="email" placeholder="example@gmail.com" />
+
         <label for="authPass">كلمة المرور</label>
-        <input id="authPass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter') doLogin()" />
-        <div class="row" style="margin-top:12px;">
-          <button class="btn-primary" onclick="doLogin()">دخول</button>
-          <button onclick="doSignup()">حساب جديد</button>
+        <input id="authPass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter') submitAuthForm()" />
+
+        <div class="row" style="margin-top:14px; justify-content:flex-end;">
           <button class="btn-ghost" onclick="closeModal()">إلغاء</button>
+          <button id="authSubmitBtn" class="btn-primary" onclick="submitAuthForm()">${mode === 'signup' ? 'إنشاء حساب' : 'دخول'}</button>
         </div>
       `);
+      window.__authMode = mode;
+    }
+
+    function switchAuthMode(mode) {
+      window.__authMode = mode;
+      const isSignup = mode === 'signup';
+      document.getElementById('authTabLogin')?.classList.toggle('active', !isSignup);
+      document.getElementById('authTabSignup')?.classList.toggle('active', isSignup);
+      document.getElementById('authNameWrap')?.classList.toggle('hidden', !isSignup);
+      const submitBtn = document.getElementById('authSubmitBtn');
+      if (submitBtn) submitBtn.textContent = isSignup ? 'إنشاء حساب' : 'دخول';
+    }
+
+    function submitAuthForm() {
+      if (window.__authMode === 'signup') doSignup();
+      else doLogin();
     }
     async function doLogin() {
       const email = document.getElementById('authEmail').value.trim();
@@ -2393,5 +2419,3 @@
   </script>
 </body>
 </html>
-
-عدل انت
